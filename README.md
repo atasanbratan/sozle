@@ -51,5 +51,6 @@ Tests: `cargo test --release`. Those in `core/src/engine.rs` need the languages 
 Your texts, settings and languages are in `%LOCALAPPDATA%\Sozle`, `~/Library/Application Support/Sozle` or
 `~/.local/share/sozle`; `SOZLE_DIR` chooses another folder.
 
-Licences: TinyASR and its models Apache-2.0, Silero VAD MIT; see `NOTICE.md`. Test clips: FLEURS (CC BY 4.0), Common
+Sözle is under the [MIT licence](LICENSE). Parts by others keep their own: TinyASR and its models Apache-2.0, Silero VAD
+MIT; see `NOTICE.md`. Test clips: FLEURS (CC BY 4.0), Common
 Voice (CC0).
