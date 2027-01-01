@@ -22,7 +22,7 @@ choose.
 |---|---|
 | Windows 10+ | `sozle.exe` is the whole program, run it from anywhere |
 | macOS 11+ | unpack `sozle-macos.zip` and open it. The first time macOS blocks it: System Settings, Privacy & Security, Open Anyway. Then allow the microphone and Accessibility (for typing) |
-| Linux | `./install-linux.sh`. X11: everything works. Wayland gives shortcuts only to the desktop itself: in its keyboard settings, add one that runs `sozle toggle`; for typing install `wtype`, or paste the copied text. On GNOME the tray icon needs the AppIndicator extension |
+| Linux | `.deb` for Debian 12+ and Ubuntu 20.04+, `.rpm` for Fedora and openSUSE, `.pkg.tar.zst` for Arch; anywhere else unpack the `.tar.gz` and run `./install-linux.sh`. X11: everything works. Wayland gives shortcuts only to the desktop itself: in its keyboard settings, add one that runs `sozle toggle`; for typing install `wtype`, or paste the copied text. On GNOME the tray icon needs the AppIndicator extension |
 | Android 10+ | one APK: `arm64-v8a` for nearly all phones, `armeabi-v7a` for old 32-bit ones, `x86_64` for emulators |
 
 On the phone there are three ways to dictate: a **bubble** above your normal keyboard in every app (tap it and speak, or
