@@ -130,7 +130,7 @@ impl Pages {
         ui.horizontal(|ui| {
             let (r, _) = ui.allocate_exact_size(vec2(34.0, 34.0), Sense::hover());
             logo(ui.painter(), r);
-            heading(ui, "Sözle", 21.0);
+            heading(ui, "sözle", 21.0);
         });
         ui.add_space(14.0);
         for (page, name) in [(Page::History, "History"), (Page::Words, "Words"), (Page::Languages, "Languages"), (Page::Settings, "Settings")] {
@@ -300,7 +300,7 @@ impl Pages {
         if self.settings.langs.is_empty() {
             ui.label("Which languages do you speak? They are downloaded once, then everything works without internet.");
         } else if left == 0 {
-            dim(ui, "Ready. Sözle hears by itself which of these you speak.");
+            dim(ui, "Ready: sözle hears by itself which of these you speak.");
         } else if status.download.is_none() {
             ui.horizontal(|ui| {
                 ui.label(format!("{} still to download.", mb(left)));
@@ -395,7 +395,7 @@ impl Pages {
                 choice(ui, &mut s.recordings, &[(10, "Last 10"), (50, "Last 50"), (0, "None")]);
             });
             ui.add_space(4.0);
-            dim(ui, format!("Sözle {}. Speech recognition by TinyASR (Telegram), on this computer only.", env!("CARGO_PKG_VERSION")));
+            dim(ui, format!("sözle {}. Speech recognition by TinyASR (Telegram), on this computer only.", env!("CARGO_PKG_VERSION")));
         });
         if self.capturing
             && let Some(keys) = ui.input(pressed)

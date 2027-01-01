@@ -1,5 +1,5 @@
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
-//! Sözle: speak instead of typing, in any app. This file is the main thread: it decides, the other modules do.
+//! sözle: speak instead of typing, in any app. This file is the main thread: it decides, the other modules do.
 
 mod cli;
 mod dictation;
@@ -135,7 +135,7 @@ impl App {
             g.repaint = Some(Instant::now());
             return;
         }
-        let a = WindowAttributes::default().with_title("Sözle").with_inner_size(LogicalSize::new(900.0, 640.0)).with_min_inner_size(LogicalSize::new(680.0, 440.0));
+        let a = WindowAttributes::default().with_title("sözle").with_inner_size(LogicalSize::new(900.0, 640.0)).with_min_inner_size(LogicalSize::new(680.0, 440.0));
         match Gui::new(event_loop, a, self.proxy.clone(), &self.settings.langs) {
             Ok(g) => {
                 look::apply(&g.ctx);
@@ -280,9 +280,9 @@ impl ApplicationHandler<Event> for App {
         self.keys = GlobalHotKeyManager::new().ok();
         self.bind();
         let menu = Menu::new();
-        let _ = menu.append_items(&[&MenuItem::with_id("show", "Open Sözle", true, None), &MenuItem::with_id("quit", "Quit", true, None)]);
+        let _ = menu.append_items(&[&MenuItem::with_id("show", "Open sözle", true, None), &MenuItem::with_id("quit", "Quit", true, None)]);
         // some Linux desktops have no tray: the window and the shortcut still work
-        self.tray = TrayIconBuilder::new().with_menu(Box::new(menu)).with_menu_on_left_click(false).with_tooltip("Sözle").with_icon(Icon::from_rgba(logo::icon(32, false), 32, 32).unwrap()).build().ok();
+        self.tray = TrayIconBuilder::new().with_menu(Box::new(menu)).with_menu_on_left_click(false).with_tooltip("sözle").with_icon(Icon::from_rgba(logo::icon(32, false), 32, 32).unwrap()).build().ok();
         if !self.store.missing().is_empty() {
             download::start(&self.store, self.sender());
         }
@@ -467,10 +467,10 @@ fn start() -> Result<(), String> {
     }
     // hidden is how the system starts it: then nothing should open
     let Some(_alone) = instance::claim(&store.dir)? else {
-        return if hidden || instance::tell(&store.dir, name) { Ok(()) } else { Err("Sözle runs, but does not answer".into()) };
+        return if hidden || instance::tell(&store.dir, name) { Ok(()) } else { Err("sözle runs, but does not answer".into()) };
     };
     match command {
-        Command::Stop | Command::Cancel | Command::Quit => Err("Sözle is not running".into()),
+        Command::Stop | Command::Cancel | Command::Quit => Err("sözle is not running".into()),
         _ => run(store, (!hidden).then_some(command)),
     }
 }

@@ -1,7 +1,7 @@
-# Other people's work in Sözle
+# Other people's work in sözle
 
 - **TinyASR** and its speech models, by Telegram (dkaraush): Apache License 2.0, `vendor/tinyasr/LICENSE`. Changes: none to
-  its code; only the parts Sözle needs are copied. <https://github.com/dkaraush/tinyasr>
+  its code; only the parts sözle needs are copied. <https://github.com/dkaraush/tinyasr>
 - **Silero VAD**, which finds the speech in a recording: MIT License, Copyright (c) 2020-present Silero Team.
   <https://github.com/snakers4/silero-vad>
 - **Kotlin** in the phone app: Apache License 2.0, JetBrains.

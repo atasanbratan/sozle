@@ -24,7 +24,7 @@ use winit::window::{Window, WindowAttributes};
 pub const PRESENTS: bool = true;
 
 pub fn data_dir() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA").map_or_else(super::home, PathBuf::from).join("Sozle")
+    std::env::var_os("LOCALAPPDATA").map_or_else(super::home, PathBuf::from).join("sozle")
 }
 
 /// Regular, bold, and more for scripts the first two lack.
@@ -206,7 +206,7 @@ const RUN: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 
 pub fn autostart() -> bool {
     // SAFETY: only asks whether the value is there
-    unsafe { RegGetValueW(HKEY_CURRENT_USER, RUN, w!("Sozle"), RRF_RT_REG_SZ, None, None, None) }.is_ok()
+    unsafe { RegGetValueW(HKEY_CURRENT_USER, RUN, w!("sozle"), RRF_RT_REG_SZ, None, None, None) }.is_ok()
 }
 
 pub fn set_autostart(on: bool) -> Result<(), String> {
@@ -215,9 +215,9 @@ pub fn set_autostart(on: bool) -> Result<(), String> {
     // SAFETY: the value is a zero-terminated string and its length in bytes
     let r = unsafe {
         if on {
-            RegSetKeyValueW(HKEY_CURRENT_USER, RUN, w!("Sozle"), REG_SZ.0, Some(line.as_ptr().cast()), (line.len() * 2) as u32)
+            RegSetKeyValueW(HKEY_CURRENT_USER, RUN, w!("sozle"), REG_SZ.0, Some(line.as_ptr().cast()), (line.len() * 2) as u32)
         } else {
-            RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, w!("Sozle"))
+            RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, w!("sozle"))
         }
     };
     if r.is_ok() || (!on && r == ERROR_FILE_NOT_FOUND) { Ok(()) } else { Err(format!("Could not change the start of Windows: {}", r.to_hresult().message())) }

@@ -4,7 +4,7 @@ use nanoserde::SerJson;
 use sozle_core::store::now;
 use sozle_core::{Engine, Store, wav};
 
-pub const HELP: &str = "Sözle: speak instead of typing, in any app.
+pub const HELP: &str = "sözle: speak instead of typing, in any app.
 
   sozle                      open the window
   sozle toggle               start or stop listening (also: start, stop, cancel, quit)
@@ -119,10 +119,10 @@ mod tests {
         assert!(ask("history --since 1h --json").unwrap().ends_with("\"text\":\"new \\\"x\\\"\",\"lang\":\"en\"}\n"));
         assert_eq!(ask("history").unwrap().lines().count(), 4);
         assert_eq!(ask("history --limit 1").unwrap().lines().count(), 2);
-        ask("words add Sözle --heard sozle --heard sersle").unwrap();
-        assert_eq!(ask("words").unwrap(), "Sözle  (heard as: sozle, sersle)\n");
+        ask("words add sözle --heard sozle --heard sersle").unwrap();
+        assert_eq!(ask("words").unwrap(), "sözle  (heard as: sozle, sersle)\n");
         assert!(ask("words add X --heard").is_err() && ask("words remove Y").is_err() && ask("nonsense").is_err());
-        ask("words remove Sözle").unwrap();
+        ask("words remove sözle").unwrap();
         assert_eq!(ask("words list").unwrap(), "");
         std::fs::remove_dir_all(dir).unwrap();
     }

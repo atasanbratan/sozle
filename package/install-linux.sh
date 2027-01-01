@@ -1,12 +1,12 @@
 #!/bin/sh
-# Puts Sözle into your home folder; no administrator needed. "./install-linux.sh remove" takes it out again
+# Puts sözle into your home folder; no administrator needed. "./install-linux.sh remove" takes it out again
 # (your texts and languages stay in ~/.local/share/sozle).
 set -e
 cd "$(dirname "$0")"
 bin="$HOME/.local/bin" apps="$HOME/.local/share/applications" icons="$HOME/.local/share/icons/hicolor/scalable/apps"
 if [ "$1" = remove ]; then
     rm -f "$bin/sozle" "$apps/sozle.desktop" "$icons/sozle.svg" "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/sozle.desktop"
-    echo "Sözle is removed."
+    echo "sözle is removed."
     exit
 fi
 for lib in libasound.so.2 libxkbcommon-x11.so.0 libXcursor.so.1 libXi.so.6 libX11-xcb.so.1; do
@@ -23,4 +23,4 @@ mkdir -p "$bin" "$apps" "$icons"
 install -m 755 sozle "$bin/sozle"
 install -m 644 sozle.svg "$icons/sozle.svg"
 sed "s|^Exec=.*|Exec=\"$bin/sozle\"|" sozle.desktop > "$apps/sozle.desktop"
-echo "Sözle is installed: find it among your apps, or run $bin/sozle"
+echo "sözle is installed: find it among your apps, or run $bin/sozle"

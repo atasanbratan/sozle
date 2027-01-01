@@ -144,8 +144,8 @@ mod tests {
         assert!(ask("languages", &[]).unwrap().contains(r#"["tk","Turkmen","Türkmençe",true,false]"#));
         let missing = ask("missing", &[]).unwrap();
         assert!(missing.starts_with("[[\"") && missing.contains("https://") && missing.matches("],[").count() == 2, "{missing}");
-        ask("add word", &["Sözle", "sozle, \"x\""]).unwrap();
-        assert_eq!(ask("words", &[]).unwrap(), r#"[{"text":"Sözle","heard":["sozle","\"x\""]}]"#);
+        ask("add word", &["sözle", "sozle, \"x\""]).unwrap();
+        assert_eq!(ask("words", &[]).unwrap(), r#"[{"text":"sözle","heard":["sozle","\"x\""]}]"#);
         assert!(ask("history", &[]).unwrap() == "[]" && ask("nonsense", &[]).is_err() && ask("again", &["x"]).is_err());
         std::fs::remove_dir_all(dir).unwrap();
     }

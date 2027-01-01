@@ -1,4 +1,4 @@
-//! Sözle without an operating system: languages, recognition, words, settings and history. Shared by every platform.
+//! sözle without an operating system: languages, recognition, words, settings and history. Shared by every platform.
 
 pub mod engine;
 pub mod packs;

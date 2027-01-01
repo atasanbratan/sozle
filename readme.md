@@ -1,8 +1,8 @@
 <img src="assets/sozle.svg" width="72" alt="">
 
-# Sözle
+# sözle
 
-Speak instead of typing, in any app. *Sözle* is Turkmen for "speak"; its ö is the face in the logo.
+Speak instead of typing, in any app. *sözle* is Turkmen for "speak"; its ö is the face in the logo.
 
 Hold the shortcut (F9; Option+Space on a Mac), speak, let go: the text is typed where your cursor is. Or tap the shortcut
 to start and tap again to stop. Esc cancels. Everything is recognized on your own device by
@@ -20,8 +20,8 @@ choose.
 
 | | |
 |---|---|
-| Windows 10+ | `Sozle.exe` is the whole program, run it from anywhere |
-| macOS 11+ | unpack `Sozle-macOS.zip` and open it. The first time macOS blocks it: System Settings, Privacy & Security, Open Anyway. Then allow the microphone and Accessibility (for typing) |
+| Windows 10+ | `sozle.exe` is the whole program, run it from anywhere |
+| macOS 11+ | unpack `sozle-macos.zip` and open it. The first time macOS blocks it: System Settings, Privacy & Security, Open Anyway. Then allow the microphone and Accessibility (for typing) |
 | Linux | `./install-linux.sh`. X11: everything works. Wayland gives shortcuts only to the desktop itself: in its keyboard settings, add one that runs `sozle toggle`; for typing install `wtype`, or paste the copied text. On GNOME the tray icon needs the AppIndicator extension |
 | Android 10+ | one APK: `arm64-v8a` for nearly all phones, `armeabi-v7a` for old 32-bit ones, `x86_64` for emulators |
 
@@ -44,13 +44,13 @@ Android: `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64
 `JAVA_HOME` set to Android Studio's `jbr` folder: `./gradlew assembleRelease`.
 
 Tests: `cargo test --release`. Those in `core/src/engine.rs` need the languages en, ru and tk unpacked in `models/`
-(copy them from the `models` folder of an installed Sözle).
+(copy them from the `models` folder of an installed sözle).
 
 `.github/workflows/build.yml` builds all desktop versions on GitHub.
 
-Your texts, settings and languages are in `%LOCALAPPDATA%\Sozle`, `~/Library/Application Support/Sozle` or
+Your texts, settings and languages are in `%LOCALAPPDATA%\sozle`, `~/Library/Application Support/sozle` or
 `~/.local/share/sozle`; `SOZLE_DIR` chooses another folder.
 
-Sözle is under the [MIT licence](LICENSE). Parts by others keep their own: TinyASR and its models Apache-2.0, Silero VAD
-MIT; see `NOTICE.md`. Test clips: FLEURS (CC BY 4.0), Common
+sözle is under the [MIT licence](license). Parts by others keep their own: TinyASR and its models Apache-2.0, Silero VAD
+MIT; see `notice.md`. Test clips: FLEURS (CC BY 4.0), Common
 Voice (CC0).

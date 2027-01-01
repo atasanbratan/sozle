@@ -1,5 +1,5 @@
 <resources>
-    <string name="app">Sözle</string>
+    <string name="app">sözle</string>
     <string name="speak">Speak</string>
     <string name="stop">Stop</string>
     <string name="listening">Listening</string>
@@ -15,7 +15,7 @@
     <string name="clear_ask">Clear all text?</string>
     <string name="keyboard">Use as a keyboard in other apps</string>
     <string name="bubble">Voice bubble in other apps</string>
-    <string name="bubble_how">A small bubble appears beside the keyboard whenever you can type. Tap it and speak, or hold it while you speak.\n\nTo turn it on, choose Sözle in Accessibility settings. Android asks for this because the app has to see which text field is open and put your words into it. It uses the field only for that. Nothing is sent anywhere.\n\nIf Android says \"Restricted setting\": tap App info here, then the three dots at the top, then \"Allow restricted settings\", and try again.</string>
+    <string name="bubble_how">A small bubble appears beside the keyboard whenever you can type. Tap it and speak, or hold it while you speak.\n\nTo turn it on, choose sözle in Accessibility settings. Android asks for this because the app has to see which text field is open and put your words into it. It uses the field only for that. Nothing is sent anywhere.\n\nIf Android says \"Restricted setting\": tap App info here, then the three dots at the top, then \"Allow restricted settings\", and try again.</string>
     <string name="bubble_open">Open settings</string>
     <string name="bubble_blocked">App info</string>
     <string name="bubble_about">Shows a bubble beside the keyboard: tap it and speak, and your words are typed into the open text field. Speech is recognized on this phone and never sent anywhere.</string>
@@ -36,7 +36,7 @@
     <string name="words_about">Names and words that should be written your way.</string>
     <string name="languages">Languages</string>
     <string name="languages_about">Choose what you speak. Each is downloaded once, then everything works without internet.</string>
-    <string name="languages_ready">Ready. Sözle hears by itself which of these you speak.</string>
+    <string name="languages_ready">Ready: sözle hears by itself which of these you speak.</string>
     <string name="need_language">Choose a language first</string>
     <string name="downloading">Downloading. Please keep the app open.</string>
     <string name="download_failed">The download stopped (%s). Tap here to continue.</string>

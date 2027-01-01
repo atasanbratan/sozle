@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Sözle
+Name=sözle
 Comment=Speak instead of typing, in any app
 Exec=sozle
 Icon=sozle

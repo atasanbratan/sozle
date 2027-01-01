@@ -62,10 +62,10 @@ mod tests {
     #[test]
     fn fixes_whole_words_only() {
         let word = |text: &str, heard: &[&str]| Word { text: text.into(), heard: heard.iter().map(|h| h.to_string()).collect() };
-        let w = [word("Gemini", &["jemini", "gem in I"]), word("Sözle", &["сёзле"]), word("Three.js", &["three jays"]), word("3", &["three"]), word("empty", &[" "])];
+        let w = [word("Gemini", &["jemini", "gem in I"]), word("sözle", &["сёзле"]), word("Three.js", &["three jays"]), word("3", &["three"]), word("empty", &[" "])];
         assert_eq!(fix("Ask Jemini, not jeminis.", &w), "Ask Gemini, not jeminis.");
         assert_eq!(fix("gem in i", &w), "Gemini");
-        assert_eq!(fix("Это СЁЗЛЕ!", &w), "Это Sözle!");
+        assert_eq!(fix("Это СЁЗЛЕ!", &w), "Это sözle!");
         assert_eq!(fix("three jays three", &w), "Three.js 3");
         assert_eq!(fix("", &w), "");
         assert_eq!(fix("İstanbul şäher", &w), "İstanbul şäher");

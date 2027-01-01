@@ -10,7 +10,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
 
-/** The part that all Sözle apps share, in android/engine: settings, words, history and recognition. */
+/** The part that all sözle apps share, in android/engine: settings, words, history and recognition. */
 object Core {
     init { System.loadLibrary("sozle") }
 

@@ -1,4 +1,4 @@
-//! WAV files: the recordings Sözle keeps (16 kHz mono, 16 bit) and the ones a user hands in.
+//! WAV files: the recordings sözle keeps (16 kHz mono, 16 bit) and the ones a user hands in.
 
 use crate::RATE;
 use std::fs::File;

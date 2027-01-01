@@ -56,7 +56,7 @@ pub fn attach_console() {}
 pub fn trim_memory() {}
 
 pub fn data_dir() -> PathBuf {
-    home().join("Library/Application Support/Sozle")
+    home().join("Library/Application Support/sozle")
 }
 
 pub fn fonts(langs: &[String]) -> (String, String, Vec<String>) {
@@ -98,7 +98,7 @@ impl Typist {
         // SAFETY: takes nothing and returns a bool
         if !unsafe { AXIsProcessTrusted() } {
             let _ = Command::new("open").arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility").spawn();
-            return copied(text, "Allow Sözle in Accessibility settings");
+            return copied(text, "Allow sözle in Accessibility settings");
         }
         let held = || CGEventSource::flags_state(CGEventSourceStateID::HIDSystemState);
         let modifiers = CGEventFlags::MaskCommand | CGEventFlags::MaskControl | CGEventFlags::MaskAlternate | CGEventFlags::MaskShift;
@@ -158,5 +158,5 @@ pub fn set_autostart(on: bool) -> Result<(), String> {
 
 pub fn advice() -> Option<&'static str> {
     // SAFETY: takes nothing and returns a bool
-    (!unsafe { AXIsProcessTrusted() }).then_some("To type into other apps, allow Sözle in System Settings, Privacy & Security, Accessibility.")
+    (!unsafe { AXIsProcessTrusted() }).then_some("To type into other apps, allow sözle in System Settings, Privacy & Security, Accessibility.")
 }

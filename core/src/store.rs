@@ -1,4 +1,4 @@
-//! What Sözle keeps on disk: settings, words, history and recordings. Nothing is cached, so the app and the command
+//! What sözle keeps on disk: settings, words, history and recordings. Nothing is cached, so the app and the command
 //! line can both change it.
 
 use crate::{packs, wav};

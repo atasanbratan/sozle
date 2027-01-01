@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>Sözle</string>
+<key>CFBundleName</key><string>sözle</string>
 <key>CFBundleIdentifier</key><string>org.sozle</string>
 <key>CFBundleExecutable</key><string>sozle</string>
 <key>CFBundleIconFile</key><string>sozle</string>
@@ -11,5 +11,5 @@
 <key>LSMinimumSystemVersion</key><string>11.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSMicrophoneUsageDescription</key><string>Sözle writes what you say. Your voice stays on this Mac.</string>
+<key>NSMicrophoneUsageDescription</key><string>sözle writes what you say. Your voice stays on this Mac.</string>
 </dict></plist>

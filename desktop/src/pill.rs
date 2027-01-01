@@ -29,7 +29,7 @@ pub struct Pill {
 
 pub fn attributes() -> WindowAttributes {
     let a = WindowAttributes::default()
-        .with_title("Sözle")
+        .with_title("sözle")
         .with_inner_size(LogicalSize::new(SIZE.x, SIZE.y))
         .with_resizable(false)
         .with_decorations(false)

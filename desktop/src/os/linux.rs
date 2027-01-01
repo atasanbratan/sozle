@@ -122,9 +122,9 @@ pub fn autostart() -> bool {
 }
 
 pub fn set_autostart(on: bool) -> Result<(), String> {
-    start_file(desktop_file(), on, |exe| format!("[Desktop Entry]\nType=Application\nName=Sözle\nExec=\"{}\" --hidden\n", exe.replace(['"', '`', '$', '\\'], "")))
+    start_file(desktop_file(), on, |exe| format!("[Desktop Entry]\nType=Application\nName=sözle\nExec=\"{}\" --hidden\n", exe.replace(['"', '`', '$', '\\'], "")))
 }
 
 pub fn advice() -> Option<&'static str> {
-    wayland().then_some("Wayland gives shortcuts only to the desktop itself: in its keyboard settings, add a shortcut that runs \"sozle toggle\". To let Sözle type by itself, install wtype.")
+    wayland().then_some("Wayland gives shortcuts only to the desktop itself: in its keyboard settings, add a shortcut that runs \"sozle toggle\". To let sözle type by itself, install wtype.")
 }

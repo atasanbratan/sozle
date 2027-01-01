@@ -1,4 +1,4 @@
-# Builds and tests Sözle for every desktop system, and the phone app. Started by hand or by a version tag.
+# Builds and tests sözle for every desktop system. Started by hand or by a version tag.
 name: build
 on:
   workflow_dispatch:
@@ -12,11 +12,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, name: Windows-x64 }
-          - { os: windows-11-arm, name: Windows-arm64 }
-          - { os: ubuntu-22.04, name: Linux-x64 }
-          - { os: ubuntu-22.04-arm, name: Linux-arm64 }
-          - { os: macos-15-intel, name: macOS }
+          - { os: windows-latest, name: windows-x64 }
+          - { os: windows-11-arm, name: windows-arm64 }
+          - { os: ubuntu-22.04, name: linux-x64 }
+          - { os: ubuntu-22.04-arm, name: linux-arm64 }
+          - { os: macos-15-intel, name: macos }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -26,13 +26,38 @@ jobs:
       - run: "cargo test --workspace -- --skip engine::"
       - if: runner.os == 'Windows'
         shell: bash
-        run: cargo build --release -p sozle && mkdir out && cp target/release/sozle.exe out/Sozle.exe
+        run: cargo build --release -p sozle && mkdir out && cp target/release/sozle.exe out/sozle.exe
       - if: runner.os == 'Linux'
         run: |
-          cargo build --release -p sozle
-          mkdir -p out sozle && cp target/release/sozle package/install-linux.sh package/sozle.desktop assets/sozle.svg sozle/
-          tar -czf out/Sozle-${{ matrix.name }}.tar.gz sozle
+          # zig links against an old glibc, so that the program also runs on older systems
+          pip install cargo-zigbuild==0.25.1 ziglang==0.17.1
+          mkdir lib sozle && ln -s /usr/lib/*/libasound.so lib/
+          export RUSTFLAGS="-L native=$PWD/lib -C link-arg=-Wl,--allow-shlib-undefined"
+          cargo zigbuild --release -p sozle --target $(uname -m)-unknown-linux-gnu.2.31
+          cp target/$(uname -m)-unknown-linux-gnu/release/sozle package/install-linux.sh package/sozle.desktop assets/sozle.svg sozle/
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
+          name=${{ matrix.name }} && PATH="$HOME/go/bin:$PATH" sh package/linux.sh ${name#linux-}
       - if: runner.os == 'macOS'
-        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin && sh package/macos.sh && mkdir out && cp target/Sozle-macOS.zip out/
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin && sh package/macos.sh && mkdir out && cp target/sozle-macos.zip out/
       - uses: actions/upload-artifact@v4
         with: { name: "${{ matrix.name }}", path: out }
+  linux-packages:
+    needs: desktop
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, arch: x64, image: "debian:12" }
+          - { os: ubuntu-22.04, arch: x64, image: "ubuntu:20.04" }
+          - { os: ubuntu-22.04, arch: x64, image: "ubuntu:24.04" }
+          - { os: ubuntu-22.04, arch: x64, image: "fedora:latest" }
+          - { os: ubuntu-22.04, arch: x64, image: "opensuse/tumbleweed" }
+          - { os: ubuntu-22.04, arch: x64, image: "archlinux:latest" }
+          - { os: ubuntu-22.04-arm, arch: arm64, image: "debian:12" }
+          - { os: ubuntu-22.04-arm, arch: arm64, image: "fedora:latest" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: "linux-${{ matrix.arch }}", path: out }
+      - run: docker run --rm -v "$PWD:/w" -w /w ${{ matrix.image }} sh package/check-linux.sh ${{ matrix.arch }}
