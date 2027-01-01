@@ -1,4 +1,4 @@
-use super::{Caret, Typed, copied, home, start_file, with_clipboard};
+use super::{Caret, Typed, copied, moved, home, start_file, with_clipboard};
 use crate::raster::Canvas;
 use arboard::{GetExtLinux, LinuxClipboardKind, SetExtLinux};
 use std::path::PathBuf;
@@ -52,6 +52,16 @@ pub fn pill_ready(w: &Window) {
     let _ = w.set_cursor_hittest(false);
 }
 
+/// shortcut: Wayland does not tell.
+pub type Focus = Option<u32>;
+
+pub fn focus() -> Focus {
+    if wayland() {
+        return None;
+    }
+    Some(x11rb::connect(None).ok()?.0.get_input_focus().ok()?.reply().ok()?.focus)
+}
+
 /// X11 has no common way to ask.
 pub fn caret() -> Option<Caret> {
     None
@@ -65,19 +75,21 @@ pub struct Typist;
 const BOTH: [LinuxClipboardKind; 2] = [LinuxClipboardKind::Clipboard, LinuxClipboardKind::Primary];
 
 impl Typist {
-    pub fn type_text(&mut self, text: &str) -> Typed {
+    pub fn type_text(&mut self, text: &str, into: Focus) -> Typed {
         if wayland() {
             // Wayland has no typing for everyone; where the desktop allows it, wtype does it
             let typed = Command::new("wtype").arg("--").arg(text).stderr(Stdio::null()).status();
             return if typed.is_ok_and(|s| s.success()) { Typed::Yes } else { copied(text, "Wayland does not let apps type") };
         }
-        match self.paste(text) {
-            Ok(()) => Typed::Yes,
+        match self.paste(text, into) {
+            Ok(true) => Typed::Yes,
+            Ok(false) => Typed::Moved,
             Err(e) => copied(text, &e),
         }
     }
 
-    fn paste(&self, text: &str) -> Result<(), String> {
+    /// False: the user went elsewhere.
+    fn paste(&self, text: &str, into: Focus) -> Result<bool, String> {
         let bad = |e: &dyn std::fmt::Display| format!("Could not type: {e}");
         let (x, screen) = x11rb::connect(None).map_err(|e| bad(&e))?;
         let root = x.setup().roots[screen].root;
@@ -95,6 +107,9 @@ impl Typist {
         let key = |symbol: u32| map.keysyms.chunks(map.keysyms_per_keycode as usize).position(|k| k.contains(&symbol)).map(|i| first + i as u8);
         let (shift, insert) = (key(0xFFE1).ok_or("No Shift key")?, key(0xFF63).ok_or("No Insert key")?);
 
+        if moved(into) {
+            return Ok(false);
+        }
         let before = BOTH.map(|k| with_clipboard(|c| c.get().clipboard(k).text()).ok());
         for k in BOTH {
             with_clipboard(|c| c.set().clipboard(k).text(text))?;
@@ -109,7 +124,7 @@ impl Typist {
                 let _ = with_clipboard(|c| c.set().clipboard(k).text(text));
             }
         }
-        Ok(())
+        Ok(true)
     }
 }
 

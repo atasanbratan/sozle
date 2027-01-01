@@ -3,6 +3,13 @@
 use crate::packs::{self, LID, Pack, VAD};
 use crate::{Engine, Entry, Store};
 
+pub struct Written {
+    /// Empty: no speech.
+    pub text: String,
+    /// Is it in the history? Not if it was deleted meanwhile.
+    pub kept: Result<bool, String>,
+}
+
 impl Store {
     /// What is still to be downloaded for the chosen languages.
     pub fn missing(&self) -> Vec<Pack> {
@@ -23,20 +30,25 @@ impl Store {
         Ok(engine.as_mut().unwrap())
     }
 
-    /// Recognizes, and keeps the text in the history. Empty: no speech.
-    pub fn write(&self, engine: &mut Option<Engine>, pcm: &[f32], id: u64) -> Result<String, String> {
+    /// Recognizes, and keeps the text in the history. Call [`Self::begin`] before, so that it can be deleted meanwhile.
+    pub fn write(&self, engine: &mut Option<Engine>, pcm: &[f32], id: u64) -> Result<Written, String> {
         let t = self.load(engine)?.transcribe(pcm, &self.request(&self.settings()))?;
-        if !t.text.is_empty() {
-            if t.sure {
-                self.set_last_lang(&t.lang)?;
-            }
-            self.put(Entry { id, text: t.text.clone(), lang: t.lang })?;
+        if t.text.is_empty() {
+            return Ok(Written { text: t.text, kept: Ok(false) });
         }
-        Ok(t.text)
+        let kept = self.keep(Entry { id, text: t.text.clone(), lang: t.lang.clone() });
+        if t.sure && kept == Ok(true) {
+            let _ = self.set_last_lang(&t.lang); // only a hint for the next time
+        }
+        Ok(Written { text: t.text, kept })
     }
 
     /// Writes a kept recording again.
     pub fn write_again(&self, engine: &mut Option<Engine>, id: u64) -> Result<String, String> {
-        self.write(engine, &self.read_recording(id)?, id)
+        self.begin(id);
+        let w = self.read_recording(id).and_then(|pcm| self.write(engine, &pcm, id));
+        self.end(id);
+        let w = w?;
+        if w.text.is_empty() || w.kept? { Ok(w.text) } else { Err("It was deleted meanwhile".into()) }
     }
 }

@@ -1,15 +1,15 @@
-//! The small window near the text cursor while listening: a face that moves its mouth, and the words so far.
+//! The small window near the text cursor while listening: what is going on, and the words so far.
 
 use crate::gui::Gui;
-use crate::look::{face, look};
+use crate::look::{bold, face, look};
 use crate::os;
-use egui::{Align2, Color32, FontId, Rect, Stroke, Ui, pos2, vec2};
+use egui::{Color32, FontId, Rect, Stroke, Ui, pos2, vec2};
 use std::time::{Duration, Instant};
 use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event_loop::ActiveEventLoop;
 use winit::window::{WindowAttributes, WindowLevel};
 
-const SIZE: egui::Vec2 = vec2(400.0, 72.0);
+const SIZE: egui::Vec2 = vec2(400.0, 88.0);
 const SHADOW: f32 = 8.0;
 
 pub enum Says {
@@ -23,6 +23,8 @@ pub struct Pill {
     pub says: Says,
     /// Loudness as last heard, and as drawn: it follows softly.
     pub level: f32,
+    /// How to end it. Gives way to the words.
+    pub hint: String,
     drawn: f32,
     pub until: Option<Instant>,
 }
@@ -40,8 +42,8 @@ pub fn attributes() -> WindowAttributes {
 }
 
 impl Pill {
-    pub fn new() -> Pill {
-        Pill { says: Says::Listening(String::new()), level: 0.0, drawn: 0.0, until: None }
+    pub fn new(hint: String) -> Pill {
+        Pill { hint, says: Says::Listening(String::new()), level: 0.0, drawn: 0.0, until: None }
     }
 
     /// Ends with a message, and goes by itself.
@@ -56,16 +58,21 @@ impl Pill {
     pub fn ui(&mut self, ui: &mut Ui) {
         let l = look(ui.theme());
         self.drawn += (self.level - self.drawn) * 0.45;
-        let text = match &self.says {
-            Says::Listening(t) => t.clone(),
-            Says::Thinking => String::new(),
-            Says::Note(t) | Says::Trouble(t) => t.clone(),
+        // the state is written out: it must be clear in silence, without sounds, and from a still picture
+        let nothing = String::new();
+        let (state, text, color) = match &self.says {
+            Says::Listening(t) if t.is_empty() => ("Listening", &self.hint, l.dim),
+            Says::Listening(t) => ("Listening", t, l.text),
+            Says::Thinking => ("Writing…", &nothing, l.dim),
+            Says::Note(t) | Says::Trouble(t) => ("", t, l.text),
         };
         let area = ui.max_rect().shrink(SHADOW);
-        let font = FontId::proportional(15.0);
-        let galley = ui.painter().layout(text, font, l.text, area.width() - 72.0);
+        let wide = area.width() - 72.0;
+        let title = ui.painter().layout(state.into(), bold(13.5), if matches!(self.says, Says::Thinking) { l.dim } else { l.accent }, wide);
+        let galley = ui.painter().layout(text.clone(), FontId::proportional(if color == l.dim { 13.0 } else { 15.0 }), color, wide);
+        let height = if state.is_empty() { 0.0 } else { title.size().y };
         // as wide as its words, and centred
-        let width = if galley.size().x > 0.0 { galley.size().x + 72.0 } else { 56.0 };
+        let width = galley.size().x.max(title.size().x) + 72.0;
         let r = Rect::from_center_size(area.center(), vec2(width.min(area.width()), area.height()));
         let p = ui.painter();
         for i in 1..=5 {
@@ -75,20 +82,20 @@ impl Pill {
         let spot = Rect::from_center_size(pos2(r.left() + 28.0, r.center().y), vec2(40.0, 40.0));
         let (back, open) = match &self.says {
             Says::Listening(_) => (l.accent, self.drawn),
-            Says::Thinking => (l.accent, 0.3 + 0.3 * (ui.input(|i| i.time) * 9.0).sin() as f32),
+            Says::Thinking => (l.dim, 0.3 + 0.3 * (ui.input(|i| i.time) * 9.0).sin() as f32),
             Says::Note(_) => (l.accent, 0.5),
             Says::Trouble(_) => (l.red, 0.0),
         };
         p.circle_filled(spot.center(), 20.0, back);
         face(p, spot, open, l.on_accent);
-        // two lines fit: the newest
         let words = Rect::from_min_max(pos2(spot.right() + 8.0, r.top() + 7.0), pos2(r.right() - 12.0, r.bottom() - 7.0));
-        let at = Align2::LEFT_CENTER.align_size_within_rect(galley.size(), words).min;
-        let at = pos2(words.left(), at.y.min(words.bottom() - galley.size().y));
-        // only whole lines
-        let lines = galley.rows.len().min(2) as f32 * galley.size().y / galley.rows.len().max(1) as f32;
-        let bottom = at.y + galley.size().y;
-        p.with_clip_rect(Rect::from_min_max(pos2(words.left(), bottom - lines), pos2(words.right() + 4.0, bottom))).galley(at, galley, l.text);
+        // whole lines only, and the newest
+        let line = galley.size().y / galley.rows.len().max(1) as f32;
+        let shown = if text.is_empty() { 0.0 } else { line * (galley.rows.len() as f32).min(((words.height() - height) / line).floor()) };
+        let top = words.center().y - (height + shown) / 2.0;
+        p.galley(pos2(words.left(), top), title, l.accent);
+        let rect = Rect::from_min_size(pos2(words.left(), top + height), vec2(words.width() + 4.0, shown));
+        p.with_clip_rect(rect).galley(pos2(rect.left(), rect.bottom() - galley.size().y), galley, color);
         if matches!(self.says, Says::Thinking) || (self.level - self.drawn).abs() > 0.01 {
             ui.ctx().request_repaint_after(Duration::from_millis(33));
         }

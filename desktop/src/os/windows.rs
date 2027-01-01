@@ -1,4 +1,4 @@
-use super::{Caret, Typed, copied};
+use super::{Caret, Typed, copied, moved};
 use crate::raster::Canvas;
 use std::ffi::c_void;
 use std::os::windows::process::CommandExt;
@@ -119,6 +119,19 @@ pub fn present(w: &Window, c: &Canvas) {
     }
 }
 
+/// The window in front and the field in it. shortcut: all fields of a web page are one.
+pub type Focus = Option<(isize, isize)>;
+
+pub fn focus() -> Focus {
+    // SAFETY: the out-pointer lives long enough
+    unsafe {
+        let front = GetForegroundWindow();
+        let mut info = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+        let _ = GetGUIThreadInfo(GetWindowThreadProcessId(front, None), &mut info);
+        (!front.is_invalid()).then_some((front.0 as isize, info.hwndFocus.0 as isize))
+    }
+}
+
 pub fn caret() -> Option<Caret> {
     // SAFETY: plain calls with out-pointers that live long enough
     unsafe {
@@ -177,7 +190,10 @@ fn key(unit: u16, flags: KEYBD_EVENT_FLAGS) -> INPUT {
 pub struct Typist;
 
 impl Typist {
-    pub fn type_text(&mut self, text: &str) -> Typed {
+    pub fn type_text(&mut self, text: &str, into: Focus) -> Typed {
+        if moved(into) {
+            return Typed::Moved;
+        }
         if above_us() {
             return copied(text, "This app runs as administrator");
         }
@@ -192,6 +208,9 @@ impl Typist {
         let keys: Vec<INPUT> = text.encode_utf16().flat_map(|u| [key(u, KEYBD_EVENT_FLAGS(0)), key(u, KEYEVENTF_KEYUP)]).collect();
         // small batches with a pause: some apps drop keys from one big burst
         for batch in keys.chunks(32) {
+            if moved(into) {
+                return Typed::Moved;
+            }
             // SAFETY: the slice is valid INPUT structs of the size given
             if unsafe { SendInput(batch, size_of::<INPUT>() as i32) } as usize != batch.len() {
                 return copied(text, "Windows blocked typing here");
@@ -234,6 +253,6 @@ mod tests {
     #[test]
     #[ignore]
     fn types_all_alphabets() {
-        assert!(matches!(super::Typist.type_text(&std::env::var("TYPE").unwrap()), super::Typed::Yes));
+        assert!(matches!(super::Typist.type_text(&std::env::var("TYPE").unwrap(), super::focus()), super::Typed::Yes));
     }
 }

@@ -1,6 +1,7 @@
 //! One running app, which later starts and the command line talk to.
 
 use crate::Event;
+use sozle_core::store::create_private;
 use std::fs::{File, TryLockError};
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
@@ -38,7 +39,7 @@ pub fn claim(dir: &Path) -> Result<Option<Instance>, String> {
 pub fn listen(dir: &Path, send: impl Fn(Event) + Send + 'static) -> std::io::Result<()> {
     let server = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
     let key = key();
-    std::fs::write(dir.join("port"), format!("{} {key}", server.local_addr()?.port()))?;
+    write!(create_private(&dir.join("port"))?, "{} {key}", server.local_addr()?.port())?;
     std::thread::spawn(move || {
         for mut c in server.incoming().flatten() {
             let _ = c.set_read_timeout(Some(Duration::from_secs(1)));

@@ -34,16 +34,21 @@ val main = Handler(Looper.getMainLooper())
 /** Gets the chosen languages, in the background. The only use of the internet. */
 object Downloads {
     /** Told on the main thread about every change. */
-    var onChange: (() -> Unit)? = null
-    /** Percent; null: nothing to do, or [problem]. */
-    var progress: Int? = null
+    val onChange = mutableSetOf<() -> Unit>()
+    /** Bytes here, and all; null: nothing to do, or [problem]. */
+    var progress: Pair<Long, Long>? = null
         private set
     var problem: String? = null
         private set
 
+    /** What to tell the user about it; null: nothing. */
+    fun state(c: Context): String? = progress?.let { (here, all) ->
+        if (all == 0L) c.getString(R.string.connecting) else c.getString(R.string.downloading, here / 1_000_000, all / 1_000_000)
+    } ?: problem?.let { c.getString(R.string.download_failed, it) }
+
     fun start() {
         if (progress != null) return
-        progress = 0
+        progress = 0L to 0L
         problem = null
         thread {
             val result = runCatching {
@@ -55,7 +60,7 @@ object Downloads {
                     // continues an interrupted download, for as long as something arrives
                     while (true) {
                         val before = to.length()
-                        val failed = runCatching { fetch(next.getString(1), to, done, done + left.sumOf { it.getLong(3) }) }.exceptionOrNull() ?: break
+                        val failed = runCatching { fetch(next.getString(0), next.getString(1), to, done, done + left.sumOf { it.getLong(3) }) }.exceptionOrNull() ?: break
                         if (to.length() <= before) throw failed
                     }
                     Core.get("install", next.getString(0)) // checks that the file is the right one
@@ -65,10 +70,11 @@ object Downloads {
             }
             tell { progress = null; problem = result.exceptionOrNull()?.let { it.message ?: it.toString() } }
         }
-        onChange?.invoke()
+        onChange.toList().forEach { it() }
     }
 
-    private fun fetch(from: String, to: File, done: Long, all: Long) {
+    /** Returns early if the language is not wanted any more. */
+    private fun fetch(name: String, from: String, to: File, done: Long, all: Long) {
         val c = URL(from).openConnection() as HttpURLConnection
         c.connectTimeout = 15_000
         c.readTimeout = 30_000
@@ -81,15 +87,18 @@ object Downloads {
                 FileOutputStream(to, here > 0).use { out ->
                     val part = ByteArray(1 shl 16)
                     var got = done + here
-                    var shown = -1
+                    var shown = -1L
                     while (true) {
                         val n = input.read(part)
                         if (n < 0) break
                         out.write(part, 0, n)
                         got += n
-                        val percent = (got * 100 / all).toInt()
-                        if (percent != shown) tell { progress = percent }
-                        shown = percent
+                        val mb = got / 1_000_000
+                        if (mb == shown) continue
+                        shown = mb
+                        val now = got
+                        tell { progress = now to all }
+                        if (Core.list("missing").none { (it as JSONArray).getString(0) == name }) return
                     }
                 }
             }
@@ -98,5 +107,5 @@ object Downloads {
         }
     }
 
-    private fun tell(change: () -> Unit) = main.post { change(); onChange?.invoke() }.let {}
+    private fun tell(change: () -> Unit) = main.post { change(); onChange.toList().forEach { it() } }.let {}
 }

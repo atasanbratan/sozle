@@ -4,8 +4,8 @@ use jni::JNIEnv;
 use jni::objects::{JClass, JFloatArray, JObjectArray, JString};
 use jni::sys::{jlong, jstring};
 use nanoserde::SerJson;
-use sozle_core::packs::{LANGUAGES, Pack, recognizer, remove_unused};
-use sozle_core::{Engine, Store, text, wav};
+use sozle_core::packs::{self, LANGUAGES, Pack, recognizer, remove_unused};
+use sozle_core::{Engine, Settings, Store, text};
 use std::error::Error;
 use std::sync::{Mutex, OnceLock};
 
@@ -53,20 +53,27 @@ pub extern "system" fn Java_org_sozle_Core_write(mut env: JNIEnv, _: JClass, pcm
     answer(&mut env, r)
 }
 
+/// Between "begin" and the end of this, "delete" cancels it: then nothing is kept, however far it is.
 fn write(pcm: &[f32], id: u64) -> Result<String, String> {
     let s = store()?;
-    let settings = s.settings();
-    if settings.recordings > 0 {
+    let recording = s.settings().recordings > 0;
+    let result = (|| {
         // kept first, so that what was said survives whatever happens next
-        let _ = wav::Writer::new(&s.recording(id)).and_then(|mut w| w.push(pcm).and_then(|()| w.finish()));
-    }
-    let said = s.write(&mut ENGINE.lock().unwrap(), pcm, id)?;
-    if said.is_empty() {
-        s.delete(id)?;
-        return Ok(said);
-    }
-    s.tidy(&settings)?;
-    Ok(text::spaced(&said))
+        if recording && s.keep_recording(id, pcm) == Ok(false) {
+            return Ok(String::new());
+        }
+        let w = s.write(&mut ENGINE.lock().unwrap(), pcm, id)?;
+        if w.text.is_empty() {
+            s.delete(id)?;
+        } else if !w.kept? {
+            return Ok(String::new());
+        }
+        Ok(text::spaced(&w.text))
+    })();
+    s.end(id);
+    // also gives a recording that could not be written an entry, to try again
+    let tidy = s.tidy(&s.settings());
+    result.and_then(|t| tidy.map(|()| t))
 }
 
 fn list(items: impl Iterator<Item = String>) -> String {
@@ -87,12 +94,13 @@ fn ask(what: &str, a: &[&str]) -> Result<String, String> {
     let done = |()| String::new();
     match (what, a) {
         ("ready", []) => Ok(s.ready().to_string()),
-        // [code, English name, own name, chosen, here]
+        // [code, English name, own name, chosen, here, bytes to download]
         ("languages", []) => {
             let langs = s.settings().langs;
             Ok(list(LANGUAGES.iter().map(|(code, english, native)| {
                 let (on, here) = (langs.iter().any(|l| l == code), recognizer(&s.dir, code).is_some());
-                format!("[{},{},{},{on},{here}]", code.serialize_json(), english.serialize_json(), native.serialize_json())
+                let size: u64 = packs::missing(&s.dir, &[code.to_string()]).iter().map(|p| p.size).sum();
+                format!("[{},{},{},{on},{here},{size}]", code.serialize_json(), english.serialize_json(), native.serialize_json())
             })))
         }
         ("choose", [lang, on]) => {
@@ -112,16 +120,29 @@ fn ask(what: &str, a: &[&str]) -> Result<String, String> {
         }))),
         ("install", [file]) => s.missing().iter().find(|p: &&Pack| p.file == *file).map_or(Ok(()), |p| p.install(&s.dir)).map(done),
         // newest first: [id, text, language, recording kept]
-        ("history", []) => Ok(list(s.history().iter().rev().map(|e| {
+        ("history", []) => Ok(list(s.history()?.iter().rev().map(|e| {
             let lang = LANGUAGES.iter().find(|l| l.0 == e.lang).map_or("", |l| l.1);
             format!("[{},{},{},{}]", e.id, e.text.serialize_json(), lang.serialize_json(), s.has_recording(e.id))
         }))),
+        ("begin", [x]) => {
+            s.begin(id(x)?);
+            Ok(String::new())
+        }
         ("delete", [x]) => s.delete(id(x)?).map(done),
         ("clear", []) => s.clear().map(done),
         ("again", [x]) => s.write_again(&mut ENGINE.lock().unwrap(), id(x)?),
         ("words", []) => Ok(s.words().serialize_json()),
-        ("add word", [word, heard]) => s.add_word(word, &heard.split(',').map(String::from).collect::<Vec<_>>()).map(done),
+        // `old` may be empty
+        ("set word", [old, word, heard]) => s.set_word(Some(old), word, &heard.split(',').map(String::from).collect::<Vec<_>>()).map(done),
         ("remove word", [word]) => s.remove_word(word).map(|_| String::new()),
+        // days to keep texts (0: always), how many recordings
+        ("keep", []) => Ok(format!("[{},{}]", s.settings().keep_days, s.settings().recordings)),
+        ("keep", [days, recordings]) => {
+            let bad = |_| "Not a number".to_string();
+            let settings = Settings { keep_days: days.parse().map_err(bad)?, recordings: recordings.parse().map_err(bad)?, ..s.settings() };
+            s.save_settings(&settings)?;
+            s.tidy(&settings).map(done)
+        }
         ("warm up", []) => s.load(&mut ENGINE.lock().unwrap())?.warm_up(&s.request(&s.settings())).map(done),
         ("rest", []) => {
             *ENGINE.lock().unwrap() = None;
@@ -133,7 +154,7 @@ fn ask(what: &str, a: &[&str]) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::ask;
+    use super::{ask, store, write};
 
     #[test]
     fn answers_are_json_that_kotlin_reads() {
@@ -141,12 +162,25 @@ mod tests {
         ask("open", &[dir.to_str().unwrap()]).unwrap();
         assert_eq!(ask("ready", &[]).unwrap(), "false");
         ask("choose", &["tk", "true"]).unwrap();
-        assert!(ask("languages", &[]).unwrap().contains(r#"["tk","Turkmen","Türkmençe",true,false]"#));
+        assert!(ask("languages", &[]).unwrap().contains(r#"["tk","Turkmen","Türkmençe",true,false,"#));
         let missing = ask("missing", &[]).unwrap();
         assert!(missing.starts_with("[[\"") && missing.contains("https://") && missing.matches("],[").count() == 2, "{missing}");
-        ask("add word", &["sözle", "sozle, \"x\""]).unwrap();
+        ask("set word", &["", "sözle", "sozle, \"x\""]).unwrap();
         assert_eq!(ask("words", &[]).unwrap(), r#"[{"text":"sözle","heard":["sozle","\"x\""]}]"#);
         assert!(ask("history", &[]).unwrap() == "[]" && ask("nonsense", &[]).is_err() && ask("again", &["x"]).is_err());
+        assert_eq!(ask("keep", &["30", "50"]).and_then(|_| ask("keep", &[])).unwrap(), "[30,50]");
+
+        let id = sozle_core::store::now();
+        let (x, s) = (id.to_string(), store().unwrap());
+        // cancelled: nothing is kept
+        ask("begin", &[&x]).unwrap();
+        ask("delete", &[&x]).unwrap();
+        assert_eq!(write(&[0.0; 9], id).unwrap(), "");
+        assert!(s.history().unwrap().is_empty() && !s.has_recording(id));
+        // failed, as no language is here: kept at once, to try again
+        ask("begin", &[&x]).unwrap();
+        assert!(write(&[0.0; 9], id).is_err());
+        assert!(ask("history", &[]).unwrap() == format!("[[{id},\"\",\"\",true]]"));
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

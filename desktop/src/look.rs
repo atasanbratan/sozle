@@ -110,9 +110,9 @@ pub fn switch(ui: &mut Ui, on: &mut bool, name: &str) -> bool {
     }
     response.widget_info(|| WidgetInfo::selected(egui::accesskit::Role::Switch, true, *on, name));
     let t = ui.ctx().animate_bool(response.id, *on);
-    let (off, p) = (l.dim.lerp_to_gamma(l.card, 0.45), ui.painter());
+    let (off, p) = (rgb(0x788684), ui.painter()); // 3 to 1 on both cards
     p.rect_filled(r, 12.0, off.lerp_to_gamma(l.accent, t));
-    p.circle_filled(pos2(r.left() + 12.0 + 18.0 * t, r.center().y), 8.5, Color32::WHITE);
+    p.circle_filled(pos2(r.left() + 12.0 + 18.0 * t, r.center().y), 8.5, Color32::WHITE.lerp_to_gamma(l.on_accent, t));
     if response.has_focus() {
         p.rect_stroke(r.expand(3.0), 15.0, Stroke::new(1.5, l.accent), egui::StrokeKind::Inside);
     }

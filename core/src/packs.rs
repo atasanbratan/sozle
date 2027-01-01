@@ -141,7 +141,14 @@ impl Pack {
         }
         let out = gunzip(&bytes).ok_or("The download cannot be unpacked")?;
         let part = file.with_extension("part");
-        std::fs::write(&part, out).and_then(|()| std::fs::rename(&part, &file)).map_err(|e| format!("Could not save the language: {e}"))
+        let write = || {
+            let mut f = std::fs::File::create(&part)?;
+            std::io::Write::write_all(&mut f, &out)?;
+            f.sync_all()?; // or a power cut could leave half a file under the final name
+            drop(f);
+            std::fs::rename(&part, &file)
+        };
+        write().map_err(|e| format!("Could not save the language: {e}"))
     }
 }
 

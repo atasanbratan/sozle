@@ -1,6 +1,6 @@
-use super::{Caret, Typed, copied, home, start_file};
+use super::{Caret, Typed, copied, moved, home, start_file};
 use crate::raster::Canvas;
-use objc2::msg_send;
+use objc2::{class, msg_send};
 use objc2::rc::Retained;
 use objc2::runtime::NSObject;
 use objc2_core_foundation::CFData;
@@ -79,6 +79,18 @@ pub fn pill_ready(w: &Window) {
     let _ = w.set_cursor_hittest(false);
 }
 
+/// The app in front. shortcut: its windows and fields are one; telling them apart needs the accessibility API.
+pub type Focus = Option<i32>;
+
+pub fn focus() -> Focus {
+    // SAFETY: the types are those of NSWorkspace and NSRunningApplication
+    unsafe {
+        let workspace: Option<Retained<NSObject>> = msg_send![class!(NSWorkspace), sharedWorkspace];
+        let app: Option<Retained<NSObject>> = msg_send![&*workspace?, frontmostApplication];
+        Some(msg_send![&*app?, processIdentifier])
+    }
+}
+
 /// macOS tells only programs with much more code where the text cursor is.
 pub fn caret() -> Option<Caret> {
     None
@@ -94,7 +106,7 @@ unsafe extern "C" {
 pub struct Typist;
 
 impl Typist {
-    pub fn type_text(&mut self, text: &str) -> Typed {
+    pub fn type_text(&mut self, text: &str, into: Focus) -> Typed {
         // SAFETY: takes nothing and returns a bool
         if !unsafe { AXIsProcessTrusted() } {
             let _ = Command::new("open").arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility").spawn();
@@ -119,6 +131,9 @@ impl Typist {
         }
         pieces.push(piece);
         for p in pieces {
+            if moved(into) {
+                return Typed::Moved;
+            }
             for down in [true, false] {
                 let Some(e) = CGEvent::new_keyboard_event(None, 0, down) else { return copied(text, "macOS blocked typing here") };
                 CGEvent::set_flags(Some(&e), CGEventFlags(0));

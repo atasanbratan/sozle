@@ -11,7 +11,11 @@ use std::time::Duration;
 /// The models (about 100 MB) leave the memory after this long without work.
 const IDLE: Duration = Duration::from_secs(30);
 
+/// How often an app without work removes what has become too old to keep.
+const TIDY: Duration = Duration::from_secs(3600);
+
 const SILENCE: &str = "No speech heard";
+const MOVED: &str = "You went to another window";
 
 pub enum Job {
     Dictate(Receiver<End>),
@@ -32,20 +36,30 @@ pub fn start(store: Store, send: impl Fn(Event) + Clone + Send + 'static) -> Sen
     let (jobs, recv) = channel();
     std::thread::spawn(move || {
         let mut engine = None;
-        let mut typist = os::Typist::default();
+        let mut typist = os::Typist;
+        let mut wait = IDLE;
         loop {
-            let job = match recv.recv_timeout(IDLE) {
+            let job = match recv.recv_timeout(wait) {
                 Ok(j) => j,
                 Err(RecvTimeoutError::Disconnected) => return,
                 Err(RecvTimeoutError::Timeout) => {
                     engine = None;
+                    let _ = store.tidy(&store.settings()); // what cannot be deleted now is tried again
                     os::trim_memory();
-                    let Ok(j) = recv.recv() else { return };
-                    j
+                    wait = TIDY;
+                    continue;
                 }
             };
+            wait = IDLE;
             let done = match job {
-                Job::Dictate(end) => dictate(&store, &mut engine, &mut typist, end, &send),
+                Job::Dictate(end) => {
+                    let id = now();
+                    store.begin(id);
+                    let done = dictate(&store, &mut engine, &mut typist, id, end, &send);
+                    store.end(id);
+                    // also gives a recording that could not be written an entry, to try again
+                    done.and_then(|d| store.tidy(&store.settings()).map(|()| d))
+                }
                 Job::Retry(id) => store.write_again(&mut engine, id).and_then(|t| if t.is_empty() { Err(SILENCE.into()) } else { Ok(Done::Note("Written again".into())) }),
             };
             send(Event::Done(done.unwrap_or_else(Done::Failed)));
@@ -54,13 +68,12 @@ pub fn start(store: Store, send: impl Fn(Event) + Clone + Send + 'static) -> Sen
     jobs
 }
 
-fn dictate(store: &Store, engine: &mut Option<Engine>, typist: &mut os::Typist, end: Receiver<End>, send: &(impl Fn(Event) + Clone + Send + 'static)) -> Result<Done, String> {
+fn dictate(store: &Store, engine: &mut Option<Engine>, typist: &mut os::Typist, id: u64, end: Receiver<End>, send: &(impl Fn(Event) + Clone + Send + 'static)) -> Result<Done, String> {
     let s = store.settings();
     let req = store.request(&s);
     if req.langs.is_empty() {
         return Err("Choose a language first".into());
     }
-    let id = now();
     let file = (s.recordings > 0).then(|| store.recording(id));
     // listen first: the models load while the user already speaks
     let (out, audio) = channel();
@@ -82,28 +95,23 @@ fn dictate(store: &Store, engine: &mut Option<Engine>, typist: &mut os::Typist, 
         e.warm_up(&req)?;
         if s.live { e.listen(&audio, &req, &mut |text| send(Event::Live(text))) } else { Ok(audio.iter().flatten().collect()) }
     });
-    let forget = || drop(std::fs::remove_file(store.recording(id)));
-    match recorder.join().unwrap_or(Err("The recording stopped".into())) {
-        Ok(true) => {}
-        Ok(false) => {
-            forget();
-            return Ok(Done::Cancelled);
-        }
-        Err(e) => {
-            forget();
-            return Err(e);
-        }
+    let focus = match recorder.join().unwrap_or(Err("The recording stopped".into())) {
+        Ok(Some(focus)) => focus,
+        Ok(None) => return store.delete(id).map(|()| Done::Cancelled),
+        Err(e) => return store.delete(id).and(Err(e)),
+    };
+    let w = store.write(engine, &heard?, id)?; // a failure keeps the recording, to try again
+    if w.text.is_empty() {
+        return store.delete(id).and(Err(SILENCE.into()));
     }
-    let text = heard.and_then(|pcm| store.write(engine, &pcm, id)); // a failure keeps the recording, to try again
-    store.tidy(&store.settings())?;
-    let text = text?;
-    if text.is_empty() {
-        forget();
-        store.delete(id)?;
-        return Err(SILENCE.into());
-    }
-    Ok(match typist.type_text(&text::spaced(&text)) {
-        Typed::Yes => Done::Typed,
+    let text = text::spaced(&w.text);
+    let typed = match typist.type_text(&text, focus) {
+        Typed::Moved if w.kept != Ok(true) => os::copied(&text, MOVED),
+        t => t,
+    };
+    Ok(match typed {
+        Typed::Yes => w.kept.map(|_| Done::Typed)?,
+        Typed::Moved => Done::Note(format!("{MOVED}. The text is in the history")),
         Typed::Copied(why) => Done::Note(why),
     })
 }

@@ -22,7 +22,7 @@ fn header(bytes: u32) -> Vec<u8> {
 
 impl Writer {
     pub fn new(path: &Path) -> std::io::Result<Writer> {
-        let mut f = File::create(path)?;
+        let mut f = crate::store::create_private(path)?;
         f.write_all(&header(0))?;
         Ok(Writer(f, 0))
     }
@@ -151,7 +151,7 @@ mod tests {
     #[test]
     fn resampling_live_is_the_same() {
         for rate in [16000, 44100, 48000, 8000, 96000] {
-            let x: Vec<f32> = (0..rate).map(|i| (i as f32 / rate as f32 * 440.0 * 6.283).sin() * 0.5).collect();
+            let x: Vec<f32> = (0..rate).map(|i| (i as f32 / rate as f32 * 440.0 * std::f32::consts::TAU).sin() * 0.5).collect();
             let whole = mono(&x, 1, rate);
             let mut r = Resampler::new(rate);
             let mut live = Vec::new();

@@ -17,8 +17,15 @@ use std::sync::Mutex;
 /// What became of a text.
 pub enum Typed {
     Yes,
+    /// The user went elsewhere meanwhile: nothing, or only its beginning, was typed.
+    Moved,
     /// It could not be typed and is on the clipboard instead: what to tell the user.
     Copied(String),
+}
+
+/// Has the focus left where it was? Not if the system does not tell.
+fn moved(from: Focus) -> bool {
+    from.is_some() && focus() != from
 }
 
 /// Where the user types, in screen pixels: the top left of the text cursor, and its height.
@@ -52,7 +59,7 @@ fn with_clipboard<R>(f: impl FnOnce(&mut arboard::Clipboard) -> Result<R, arboar
 }
 
 /// The text is never lost: what cannot be typed is copied, and it is in the history.
-fn copied(text: &str, why: &str) -> Typed {
+pub fn copied(text: &str, why: &str) -> Typed {
     Typed::Copied(match copy(text) {
         Ok(()) => format!("{why}. Text copied, press {} to paste", if cfg!(target_os = "macos") { "Cmd+V" } else { "Ctrl+V" }),
         Err(_) => format!("{why}. The text is in the history"),

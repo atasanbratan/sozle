@@ -21,7 +21,7 @@ use gui::Gui;
 use instance::Command;
 use pages::{Action, Page, Pages, Status};
 use pill::{Pill, Says};
-use sozle_core::{Settings, Store, Theme, packs};
+use sozle_core::{Mode, Settings, Store, Theme, packs};
 use std::sync::mpsc::{Sender, channel};
 use std::time::Instant;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem};
@@ -154,7 +154,14 @@ impl App {
         os::pill_ready(&g.window);
         pill::place(&g, event_loop);
         g.window.set_visible(true);
-        self.pill = Some((g, Pill::new()));
+        let s = &self.settings;
+        let how = match s.mode {
+            Mode::Both => "Release or tap",
+            Mode::Hold => "Release",
+            Mode::Tap => "Tap",
+        };
+        let hint = if self.shortcut.is_some() { format!("{how} {} to finish. Esc cancels", s.shortcut) } else { String::new() };
+        self.pill = Some((g, Pill::new(hint)));
     }
 
     fn begin(&mut self, event_loop: &ActiveEventLoop) {
@@ -210,8 +217,10 @@ impl App {
     fn done(&mut self, event_loop: &ActiveEventLoop, d: Done) {
         self.thinking(); // a broken microphone ends it without us asking
         self.set(State::Idle);
+        self.status.writing = None;
         let says = match d {
-            Done::Typed | Done::Cancelled => None,
+            Done::Typed => None,
+            Done::Cancelled => Some(Says::Note("Cancelled. Nothing was kept".into())),
             Done::Note(t) => Some(Says::Note(t)),
             Done::Failed(t) => Some(Says::Trouble(t)),
         };
@@ -265,6 +274,7 @@ impl App {
             Action::Capture(false) => self.bind(),
             Action::Retry(id) => {
                 if matches!(self.state, State::Idle) && self.jobs.send(Job::Retry(id)).is_ok() {
+                    self.status.writing = Some(id);
                     self.set(State::Thinking);
                 }
             }
@@ -319,6 +329,9 @@ impl ApplicationHandler<Event> for App {
             Event::Downloaded(r) => {
                 self.status.download = None;
                 self.status.trouble = r.err();
+                if let Some((_, p)) = &mut self.window {
+                    p.refresh();
+                }
             }
             Event::Access(a) => {
                 if let Some((g, _)) = self.window.as_mut().filter(|(g, _)| g.window.id() == a.window_id) {
@@ -432,7 +445,7 @@ fn run(store: Store, first: Option<Command>) -> Result<(), String> {
         eprintln!("The command line will not reach this app: {e}");
     }
     let settings = store.settings();
-    let _ = store.tidy(&settings);
+    let status = Status { trouble: store.tidy(&settings).err(), ..Default::default() };
     let mut app = App {
         jobs: dictation::start(store.clone(), send),
         store,
@@ -445,7 +458,7 @@ fn run(store: Store, first: Option<Command>) -> Result<(), String> {
         tray: None,
         window: None,
         pill: None,
-        status: Status::default(),
+        status,
         first,
     };
     event_loop.run_app(&mut app).map_err(|e| text(&e))

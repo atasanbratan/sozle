@@ -35,7 +35,7 @@ class Dictation(private val context: Context, private val ui: Ui) {
         fun done(text: String, problem: String?)
     }
 
-    private class Take { @Volatile var recording = true; @Volatile var wanted = true }
+    private class Take { val id = System.currentTimeMillis(); @Volatile var recording = true; @Volatile var wanted = true }
 
     private var take: Take? = null
     val busy get() = take != null
@@ -59,10 +59,10 @@ class Dictation(private val context: Context, private val ui: Ui) {
             val result = runCatching {
                 Core.open(context)
                 check(Core.get("ready") == "true") { context.getString(R.string.need_language) }
-                val id = System.currentTimeMillis()
+                Core.get("begin", t.id.toString()) // from here on [cancel] can take it back
                 val pcm = record(t) { post { if (t.recording) ui.level(it) } }
                 post { ui.thinking() }
-                if (t.wanted) Core.write(pcm, id) else ""
+                if (t.wanted) Core.write(pcm, t.id) else ""
             }
             post {
                 take = null
@@ -75,13 +75,14 @@ class Dictation(private val context: Context, private val ui: Ui) {
     /** Ends the recording and writes it. */
     fun stop() { take?.recording = false }
 
-    /** Throws the recording away. */
+    /** Throws the recording away, and the text if it is written already. */
     fun cancel() {
         val t = take ?: return
         t.wanted = false
         t.recording = false
         take = null
-        ui.done("", null)
+        val problem = runCatching { Core.open(context); Core.get("delete", t.id.toString()) }.exceptionOrNull()
+        ui.done("", problem?.message ?: context.getString(R.string.cancelled))
     }
 
     @SuppressLint("MissingPermission") // checked in start()
@@ -116,7 +117,7 @@ class Dictation(private val context: Context, private val ui: Ui) {
 private val rest = Runnable { thread { runCatching { Core.get("rest") } } }
 
 /** The Speak button, its status line and level meter (layout/speak.xml), for the app and the keyboard. */
-class SpeakPanel(private val root: View, needMic: () -> Unit, private val onText: (String) -> Unit) : Dictation.Ui {
+class SpeakPanel(private val root: View, needMic: () -> Unit, needLanguage: () -> Unit, private val onText: (String) -> Unit) : Dictation.Ui {
     private val status: TextView = root.findViewById(R.id.status)
     private val level: ProgressBar = root.findViewById(R.id.level)
     private val button: Button = root.findViewById(R.id.speak)
@@ -124,9 +125,21 @@ class SpeakPanel(private val root: View, needMic: () -> Unit, private val onText
 
     init {
         button.setOnClickListener {
-            if (dictation.busy) dictation.stop() else if (micAllowed(root.context)) dictation.start() else needMic()
+            if (dictation.busy) dictation.stop() else if (!ready()) needLanguage() else if (micAllowed(root.context)) dictation.start() else needMic()
         }
         dictation.warmUp()
+        refresh()
+    }
+
+    private fun ready() = runCatching { Core.open(root.context); Core.get("ready") }.getOrNull() == "true"
+
+    /** Says what can be done now. */
+    fun refresh() {
+        if (dictation.busy) return
+        val ready = ready()
+        val action = if (ready) R.string.speak else if (Downloads.problem != null) R.string.try_again else R.string.choose_language
+        show(if (ready) R.string.ready else R.string.need_language, action, listening = false)
+        if (!ready) Downloads.state(root.context)?.let { status.text = it }
     }
 
     override fun listening() = show(R.string.listening, R.string.stop, listening = true)
@@ -139,7 +152,7 @@ class SpeakPanel(private val root: View, needMic: () -> Unit, private val onText
     }
 
     override fun done(text: String, problem: String?) {
-        show(R.string.ready, R.string.speak, listening = false)
+        refresh()
         button.isEnabled = true
         if (problem != null) status.text = problem
         if (text.isNotEmpty()) onText(text)

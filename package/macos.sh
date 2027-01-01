@@ -9,6 +9,7 @@ rm -rf "$app" target/sozle.iconset
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" target/sozle.iconset
 lipo -create -output "$app/Contents/MacOS/sozle" target/aarch64-apple-darwin/release/sozle target/x86_64-apple-darwin/release/sozle
 cp package/Info.plist "$app/Contents/"
+cp license notice.md "$app/Contents/Resources/"
 for s in 16 32 128 256; do
     sips -z $s $s assets/sozle.png --out target/sozle.iconset/icon_${s}x$s.png > /dev/null
     sips -z $((s * 2)) $((s * 2)) assets/sozle.png --out target/sozle.iconset/icon_${s}x$s@2x.png > /dev/null

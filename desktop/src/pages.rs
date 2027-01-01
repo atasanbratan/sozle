@@ -27,6 +27,8 @@ pub enum Action {
 #[derive(Default)]
 pub struct Status {
     pub busy: bool,
+    /// The entry being written again.
+    pub writing: Option<u64>,
     pub download: Option<(u64, u64)>,
     pub trouble: Option<String>,
     /// The shortcut does not work: why.
@@ -51,8 +53,20 @@ pub struct Pages {
     heard: String,
     shown: usize,
     clearing: bool,
+    /// The entry asked about: delete it?
+    deleting: Option<u64>,
     capturing: bool,
-    copied: u64,
+    /// The entry just copied, and until when to say so.
+    copied: (u64, f64),
+    /// Somewhere safe to speak into for the first time: there while the history was empty when the page opened.
+    practice: Option<String>,
+    /// Is there a language to dictate in?
+    ready: bool,
+    /// What choosing a language would download, in the order of [`LANGUAGES`].
+    sizes: Vec<u64>,
+    /// The word being changed.
+    editing: Option<String>,
+    word_missing: bool,
     trouble: Option<String>,
 }
 
@@ -72,12 +86,19 @@ impl Pages {
             heard: String::new(),
             shown: SHOWN,
             clearing: false,
+            deleting: None,
             capturing: false,
-            copied: 0,
+            copied: (0, 0.0),
+            practice: None,
+            ready: false,
+            sizes: vec![],
+            editing: None,
+            word_missing: false,
             trouble: None,
             store,
         };
         p.refresh();
+        p.practice = p.history.is_empty().then(String::new);
         p
     }
 
@@ -85,8 +106,18 @@ impl Pages {
     pub fn refresh(&mut self) {
         self.settings = self.store.settings();
         self.words = self.store.words();
-        self.history = self.store.history();
-        self.history.reverse();
+        self.ready = self.store.ready();
+        match self.store.history() {
+            Ok(mut h) => {
+                h.reverse();
+                self.history = h;
+            }
+            Err(e) => self.trouble = Some(e),
+        }
+        if self.page == Page::Languages {
+            let size = |code: &str| packs::missing(&self.store.dir, &[code.into()]).iter().map(|p| p.size).sum();
+            self.sizes = LANGUAGES.iter().map(|(code, ..)| size(code)).collect();
+        }
         if self.page == Page::Settings {
             self.mics = mic::names();
             self.autostart = os::autostart();
@@ -96,8 +127,10 @@ impl Pages {
     fn open(&mut self, page: Page) -> Option<Action> {
         self.page = page;
         self.find.clear();
-        (self.trouble, self.clearing, self.shown) = (None, false, SHOWN);
+        (self.trouble, self.clearing, self.deleting, self.editing, self.shown) = (None, false, None, None, SHOWN);
+        (self.word, self.heard, self.word_missing) = Default::default();
         self.refresh();
+        self.practice = self.history.is_empty().then(String::new);
         self.first = self.settings.langs.clone();
         std::mem::take(&mut self.capturing).then_some(Action::Capture(false))
     }
@@ -163,12 +196,12 @@ impl Pages {
         });
     }
 
-    fn history(&mut self, ui: &mut Ui, l: &Look, status: &Status, act: &mut Vec<Action>) {
-        self.title(ui, "History", if self.history.is_empty() { "" } else { "Search" });
+    /// What to press, or why that does not work.
+    fn how(&self, ui: &mut Ui, l: &Look, status: &Status) {
         let how = match self.settings.mode {
-            Mode::Both => "Hold {} and speak, or tap it to start and stop. Esc cancels.",
-            Mode::Hold => "Hold {} and speak. Esc cancels.",
-            Mode::Tap => "Tap {} to start, and again to stop. Esc cancels.",
+            Mode::Both => "Click into any text field, hold {} and speak. Or tap it to start and stop. Esc cancels.",
+            Mode::Hold => "Click into any text field, hold {} and speak. Esc cancels.",
+            Mode::Tap => "Click into any text field, tap {} to start, and again to stop. Esc cancels.",
         };
         if let Some(why) = &status.shortcut {
             ui.label(RichText::new(why).color(l.red));
@@ -178,43 +211,109 @@ impl Pages {
         if let Some(a) = os::advice() {
             dim(ui, a);
         }
+    }
+
+    /// Says that a search has no result.
+    fn nothing(&mut self, ui: &mut Ui, what: &str) {
+        ui.horizontal(|ui| {
+            dim(ui, what);
+            if small(ui, "Clear search") {
+                self.find.clear();
+            }
+        });
+    }
+
+    fn history(&mut self, ui: &mut Ui, l: &Look, status: &Status, act: &mut Vec<Action>) {
+        self.title(ui, "History", if self.history.is_empty() { "" } else { "Search" });
+        if !self.ready {
+            ui.horizontal(|ui| {
+                ui.label(if status.download.is_some() { "Your language is being downloaded." } else { "Choose a language first, then you can speak." });
+                if primary(ui, if status.download.is_some() { "Show" } else { "Choose a language" }) {
+                    act.extend(self.open(Page::Languages));
+                }
+            });
+        } else {
+            self.how(ui, l, status);
+            if let Some(text) = &mut self.practice {
+                ui.add(TextEdit::multiline(text).hint_text("Try it here: click, and speak a sentence").desired_rows(2).desired_width(f32::INFINITY).margin(Margin::symmetric(10, 7)));
+            }
+        }
         ui.add_space(4.0);
+        if !self.history.is_empty() {
+            ui.horizontal(|ui| {
+                dim(ui, kept(&self.settings));
+                if small(ui, "Change") {
+                    act.extend(self.open(Page::Settings));
+                }
+            });
+        }
         if self.history.is_empty() {
-            ui.add_space(ui.available_height() * 0.25);
+            ui.add_space(ui.available_height() * 0.2);
             ui.vertical_centered(|ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(84.0, 84.0), Sense::hover());
                 logo(ui.painter(), r);
                 ui.add_space(6.0);
-                heading(ui, "Click into any text field and speak", 18.0);
-                dim(ui, "What you say is typed there, and kept here. It never leaves this computer.");
+                heading(ui, "What you say is typed where you write", 18.0);
+                dim(ui, kept(&self.settings));
+                if small(ui, "Change") {
+                    act.extend(self.open(Page::Settings));
+                }
             });
             return;
         }
-        let find = self.find.to_lowercase();
+        let find = self.find.trim().to_lowercase();
         let found: Vec<usize> = (0..self.history.len()).filter(|i| find.is_empty() || self.history[*i].text.to_lowercase().contains(&find)).collect();
-        let (mut delete, now) = (None, now());
+        let (mut delete, now, time) = (None, now(), ui.input(|i| i.time));
         ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             for i in found.iter().take(self.shown) {
                 let e = &self.history[*i];
                 card(ui, l, |ui| {
                     if e.text.is_empty() {
-                        ui.label(RichText::new("Not written. The recording is kept: write it again.").color(l.dim).italics());
+                        ui.label(RichText::new("Not written yet. The recording is kept.").color(l.dim).italics());
                     } else {
                         ui.add(egui::Label::new(&e.text).wrap().selectable(true));
                     }
                     ui.horizontal(|ui| {
                         let lang = LANGUAGES.iter().find(|x| x.0 == e.lang).map_or(String::new(), |x| format!(", {}", x.1));
                         dim(ui, ago(now.saturating_sub(e.id)) + &lang);
+                        let sound = self.store.has_recording(e.id);
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if small(ui, "Delete") {
-                                delete = Some(e.id);
+                            if status.writing == Some(e.id) {
+                                dim(ui, "Writing…");
+                                return;
                             }
-                            if self.store.has_recording(e.id) && ui.add_enabled(!status.busy, Button::new(RichText::new("Write again").size(13.0)).frame_when_inactive(false)).clicked() {
-                                act.push(Action::Retry(e.id));
+                            if self.deleting == Some(e.id) {
+                                if ui.button("Keep").clicked() {
+                                    self.deleting = None;
+                                }
+                                if ui.button(RichText::new("Delete").color(l.red)).clicked() {
+                                    delete = Some(e.id);
+                                }
+                                ui.label(if sound { "Delete the text and its recording?" } else { "Delete this text?" });
+                                return;
                             }
-                            if !e.text.is_empty() && small(ui, if self.copied == e.id { "Copied" } else { "Copy" }) {
-                                ui.ctx().copy_text(e.text.clone());
-                                self.copied = e.id;
+                            let again = |ui: &mut Ui, name: &str| ui.add_enabled(!status.busy, Button::new(name)).clicked();
+                            ui.menu_button("More", |ui| {
+                                if sound && !e.text.is_empty() && again(ui, "Write again") {
+                                    act.push(Action::Retry(e.id));
+                                }
+                                if ui.button("Delete…").clicked() {
+                                    self.deleting = Some(e.id);
+                                }
+                            });
+                            if e.text.is_empty() {
+                                if sound && again(ui, "Try again") {
+                                    act.push(Action::Retry(e.id));
+                                }
+                                return;
+                            }
+                            let copied = self.copied.0 == e.id && time < self.copied.1;
+                            if ui.button(if copied { "Copied" } else { "Copy" }).clicked() {
+                                self.trouble = os::copy(&e.text).err();
+                                if self.trouble.is_none() {
+                                    self.copied = (e.id, time + 2.0);
+                                    ui.ctx().request_repaint_after(std::time::Duration::from_secs(2));
+                                }
                             }
                         });
                     });
@@ -225,13 +324,13 @@ impl Pages {
                     self.shown += SHOWN;
                 }
                 if found.is_empty() {
-                    dim(ui, "Nothing found");
+                    self.nothing(ui, "Nothing found");
                 } else if self.clearing {
                     ui.label("Delete all texts and recordings?");
                     if ui.button(RichText::new("Delete all").color(l.red)).clicked() {
                         self.trouble = self.store.clear().err();
                         self.clearing = false;
-                        self.history.clear();
+                        self.refresh(); // shows what could not be deleted
                     }
                     if ui.button("Keep").clicked() {
                         self.clearing = false;
@@ -243,29 +342,60 @@ impl Pages {
         });
         if let Some(id) = delete {
             self.trouble = self.store.delete(id).err();
+            self.deleting = None;
             self.refresh();
         }
     }
 
     fn words(&mut self, ui: &mut Ui, l: &Look) {
         self.title(ui, "Words", "");
-        dim(ui, "Names and words that should be written your way. If one is always heard wrongly, add what is written instead, separated by commas.");
+        dim(ui, "Names and words that should be written your way. A word alone is a hint how to spell it; with what is heard, it replaces that.");
         ui.add_space(4.0);
         let mut add = false;
-        ui.horizontal(|ui| {
-            let width = (ui.available_width() - 66.0) / 2.0;
-            let a = ui.add(TextEdit::singleline(&mut self.word).hint_text("Word or name").desired_width(width).margin(Margin::symmetric(10, 7)));
-            let b = ui.add(TextEdit::singleline(&mut self.heard).hint_text("Heard as (optional)").desired_width(width).margin(Margin::symmetric(10, 7)));
+        card(ui, l, |ui| {
+            let width = (ui.available_width() - 8.0) / 2.0;
             let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-            add = primary(ui, "Add") || (enter && (a.lost_focus() || b.lost_focus()));
-            if add {
-                a.request_focus();
+            let mut first = None;
+            ui.horizontal(|ui| {
+                for (name, hint, text) in [("Write this", "sözle", &mut self.word), ("When you hear (optional)", "sozle, sersle", &mut self.heard)] {
+                    ui.vertical(|ui| {
+                        ui.set_width(width);
+                        let label = ui.label(name);
+                        let b = ui.add(TextEdit::singleline(text).hint_text(hint).desired_width(width).margin(Margin::symmetric(10, 7))).labelled_by(label.id);
+                        add |= enter && b.lost_focus();
+                        first.get_or_insert(b);
+                    });
+                }
+            });
+            ui.horizontal(|ui| {
+                add |= primary(ui, if self.editing.is_some() { "Save" } else { "Add" });
+                if self.editing.is_some() && ui.button("Cancel").clicked() {
+                    self.editing = None;
+                    (self.word, self.heard) = Default::default();
+                }
+                let (word, heard) = (self.word.trim(), parts(&self.heard));
+                // a heard form means one word only, so it would move
+                let moves = heard.iter().find_map(|h| Some((h, self.words.iter().find(|w| Some(&w.text) != self.editing.as_ref() && w.text != word && w.heard.iter().any(|x| x.to_lowercase() == h.to_lowercase()))?)));
+                if let Some((h, w)) = moves {
+                    dim(ui, format!("“{h}” is written “{}” now. This changes it.", w.text));
+                } else if !word.is_empty() && !heard.is_empty() {
+                    dim(ui, format!("{} → {word}", heard.join(" / ")));
+                }
+                if self.word_missing {
+                    ui.label(RichText::new("Write the word as it should look").color(l.red));
+                }
+            });
+            if add && let Some(b) = first {
+                b.request_focus();
             }
         });
         if add {
-            let heard: Vec<String> = self.heard.split(',').map(String::from).collect();
-            self.trouble = self.store.add_word(&self.word, &heard).err();
+            self.word_missing = self.word.trim().is_empty();
+        }
+        if add && !self.word_missing {
+            self.trouble = self.store.set_word(self.editing.as_deref(), &self.word, &parts(&self.heard)).err();
             if self.trouble.is_none() {
+                self.editing = None;
                 (self.word, self.heard) = Default::default();
             }
             self.refresh();
@@ -277,11 +407,15 @@ impl Pages {
                     ui.horizontal(|ui| {
                         ui.label(&w.text);
                         if !w.heard.is_empty() {
-                            dim(ui, format!("instead of {}", w.heard.join(", ")));
+                            dim(ui, format!("when you hear {}", w.heard.join(", ")));
                         }
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             if small(ui, "Remove") {
                                 remove = Some(w.text.clone());
+                            }
+                            if small(ui, "Edit") {
+                                (self.word, self.heard, self.word_missing) = (w.text.clone(), w.heard.join(", "), false);
+                                self.editing = Some(w.text.clone());
                             }
                         });
                     });
@@ -290,6 +424,7 @@ impl Pages {
         });
         if let Some(w) = remove {
             self.trouble = self.store.remove_word(&w).err();
+            self.editing = self.editing.take().filter(|e| *e != w);
             self.refresh();
         }
     }
@@ -300,7 +435,12 @@ impl Pages {
         if self.settings.langs.is_empty() {
             ui.label("Which languages do you speak? They are downloaded once, then everything works without internet.");
         } else if left == 0 {
-            dim(ui, "Ready: sözle hears by itself which of these you speak.");
+            dim(ui, "Ready: sözle hears by itself which of these you speak. Turning one off also removes its files.");
+            self.how(ui, l, status);
+            if self.history.is_empty() && primary(ui, "Try it") {
+                act.extend(self.open(Page::History));
+                return;
+            }
         } else if status.download.is_none() {
             ui.horizontal(|ui| {
                 ui.label(format!("{} still to download.", mb(left)));
@@ -308,17 +448,21 @@ impl Pages {
                     act.push(Action::Save(self.settings.clone()));
                 }
             });
-        } else {
-            dim(ui, "Downloading. You can close this window.");
+        }
+        if let Some((done, of)) = status.download {
+            dim(ui, format!("Downloading, {} of {}. You can close this window.", mb(done), mb(of)));
         }
         ui.add_space(4.0);
-        let find = self.find.to_lowercase();
+        let find = self.find.trim().to_lowercase();
         let chosen = |s: &Settings, code: &str| s.langs.iter().any(|x| x == code);
-        let mut all: Vec<_> = LANGUAGES.iter().filter(|(c, e, n)| *c == find || e.to_lowercase().contains(&find) || n.to_lowercase().contains(&find)).collect();
-        all.sort_by_key(|x| !self.first.iter().any(|f| f == x.0));
+        let mut all: Vec<_> = LANGUAGES.iter().zip(&self.sizes).filter(|((c, e, n), _)| *c == find || e.to_lowercase().contains(&find) || n.to_lowercase().contains(&find)).collect();
+        all.sort_by_key(|(x, _)| !self.first.iter().any(|f| f == x.0));
         let mut changed = false;
+        if all.is_empty() {
+            return self.nothing(ui, "No language found");
+        }
         ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-            for (code, english, native) in all {
+            for ((code, english, native), size) in all {
                 card(ui, l, |ui| {
                     ui.horizontal(|ui| {
                         // fonts for other alphabets are only loaded for languages in use
@@ -337,8 +481,10 @@ impl Pages {
                                 }
                                 changed = true;
                             }
-                            if on && packs::recognizer(&self.store.dir, code).is_none() {
-                                dim(ui, "not here yet");
+                            if !on && *size > 0 {
+                                dim(ui, mb(*size));
+                            } else if on && packs::recognizer(&self.store.dir, code).is_none() {
+                                dim(ui, if status.download.is_some() { "downloading" } else { "not downloaded" });
                             }
                         });
                     });
@@ -354,6 +500,7 @@ impl Pages {
         self.title(ui, "Settings", "");
         let mut s = self.settings.clone();
         ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            group(ui, "Dictation");
             row(ui, l, "Shortcut", status.shortcut.as_deref().unwrap_or("Works in every app"), |ui| {
                 let text = if self.capturing { "Press the new keys…" } else { &s.shortcut };
                 if ui.button(text).clicked() {
@@ -385,14 +532,17 @@ impl Pages {
                     self.autostart = os::autostart();
                 }
             });
-            row(ui, l, "Look", "", |ui| {
-                choice(ui, &mut s.theme, &[(Theme::System, "System"), (Theme::Light, "Light"), (Theme::Dark, "Dark")]);
-            });
-            row(ui, l, "Keep the history", "", |ui| {
+            group(ui, "Privacy");
+            dim(ui, kept(&s));
+            row(ui, l, "Keep the history", "Older texts and their recordings are deleted", |ui| {
                 choice(ui, &mut s.keep_days, &[(0, "Always"), (30, "30 days"), (7, "7 days")]);
             });
             row(ui, l, "Keep recordings", "To write one again if it went wrong", |ui| {
                 choice(ui, &mut s.recordings, &[(10, "Last 10"), (50, "Last 50"), (0, "None")]);
+            });
+            group(ui, "Appearance");
+            row(ui, l, "Look", "", |ui| {
+                choice(ui, &mut s.theme, &[(Theme::System, "System"), (Theme::Light, "Light"), (Theme::Dark, "Dark")]);
             });
             ui.add_space(4.0);
             dim(ui, format!("sözle {}. Speech recognition by TinyASR (Telegram), on this computer only.", env!("CARGO_PKG_VERSION")));
@@ -453,6 +603,22 @@ fn row(ui: &mut Ui, l: &Look, name: &str, more: &str, control: impl FnOnce(&mut 
             ui.with_layout(Layout::right_to_left(Align::Center), control);
         });
     });
+}
+
+fn group(ui: &mut Ui, name: &str) {
+    ui.add_space(6.0);
+    heading(ui, name, 15.0);
+}
+
+/// What stays on the computer, in words.
+fn kept(s: &Settings) -> String {
+    let texts = if s.keep_days == 0 { "Texts stay until you delete them".into() } else { format!("Texts stay for {} days", s.keep_days) };
+    let sound = if s.recordings == 0 { "Recordings are not kept".into() } else { format!("The last {} recordings are kept too", s.recordings) };
+    format!("Only on this computer. {texts}. {sound}.")
+}
+
+fn parts(heard: &str) -> Vec<String> {
+    heard.split(',').map(|h| h.trim().to_string()).filter(|h| !h.is_empty()).collect()
 }
 
 fn small(ui: &mut Ui, text: &str) -> bool {

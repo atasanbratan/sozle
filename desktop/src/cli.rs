@@ -59,7 +59,7 @@ fn history(store: &Store, mut o: &[&str]) -> Result<String, String> {
             _ => return Err(format!("Not understood: {first}")),
         };
     }
-    let entries = store.history().into_iter().rev().filter(|e| e.id >= since && !e.text.is_empty()).take(limit);
+    let entries = store.history()?.into_iter().rev().filter(|e| e.id >= since && !e.text.is_empty()).take(limit);
     Ok(entries.map(|e| if json { e.serialize_json() + "\n" } else { format!("{}\n  {}\n", crate::pages::ago(now().saturating_sub(e.id)), e.text) }).collect())
 }
 
@@ -72,6 +72,11 @@ fn time(s: &str, now: u64) -> Option<u64> {
     }
     let d: Vec<i64> = s.split('-').map(|x| x.parse().ok()).collect::<Option<_>>()?;
     let [y, m @ 1..=12, d @ 1..=31] = d[..] else { return None };
+    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    let longest = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if d > longest[m as usize - 1] {
+        return None;
+    }
     // days since 1970, counting years from March so that a leap day is the last day of its year
     let y = if m <= 2 { y - 1 } else { y };
     let day = (153 * ((m + 9) % 12) + 2) / 5 + d - 1;
@@ -100,7 +105,7 @@ mod tests {
         assert_eq!(time("1970-01-02", now), Some(86_400_000));
         assert_eq!(time("2024-02-29", now), Some(1_709_164_800_000));
         assert_eq!(time("2026-12-31", now), Some(1_798_675_200_000));
-        for bad in ["", "d", "x", "2026-13-01", "-5d", "1-2", "1960-01-01", "99999999999999999d"] {
+        for bad in ["", "d", "x", "2026-13-01", "2026-02-31", "2026-02-29", "2100-02-29", "2026-04-31", "-5d", "1-2", "1960-01-01", "99999999999999999d"] {
             assert_eq!(time(bad, now), None, "{bad}");
         }
     }

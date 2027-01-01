@@ -1,5 +1,6 @@
 //! Microphone in, and the short sounds out.
 
+use crate::os::{self, Focus};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, Sample, SampleFormat, SizedSample};
 use sozle_core::wav::{Resampler, Writer};
@@ -82,18 +83,19 @@ fn open(name: &str, heard: Sender<Result<Vec<f32>, String>>) -> Result<(Option<c
     Ok((Some(stream), supported.sample_rate()))
 }
 
-/// Records until told to end; false: cancelled. Sends 16 kHz mono to `out` and its loudness (0 to 1) to `level`, and
+/// Records until told to end, and returns what had the focus then; None: cancelled. Sends 16 kHz mono to `out` and its loudness (0 to 1) to `level`, and
 /// keeps a copy in `file`. If the microphone goes away, what was said so far counts.
-pub fn record(name: &str, end: &Receiver<End>, out: &Sender<Vec<f32>>, file: Option<&Path>, mut level: impl FnMut(f32)) -> Result<bool, String> {
+pub fn record(name: &str, end: &Receiver<End>, out: &Sender<Vec<f32>>, file: Option<&Path>, mut level: impl FnMut(f32)) -> Result<Option<Focus>, String> {
     let (send, heard) = channel();
     let (stream, rate) = open(name, send)?;
     let mut resampler = Resampler::new(rate);
     let mut wav = file.and_then(|f| Writer::new(f).ok()); // no copy is no reason not to dictate
-    let (start, mut samples, mut done) = (Instant::now(), 0, None);
+    let (start, mut samples, mut done, mut focus) = (Instant::now(), 0, None, None);
     while done.is_none() {
         done = match end.recv_timeout(TICK) {
             Ok(End::Cancel) => Some(false),
             Ok(End::Finish) | Err(RecvTimeoutError::Disconnected) => {
+                focus = Some(os::focus());
                 std::thread::sleep(Duration::from_millis(150)); // the key often goes up during the last syllable
                 Some(true)
             }
@@ -124,7 +126,7 @@ pub fn record(name: &str, end: &Receiver<End>, out: &Sender<Vec<f32>>, file: Opt
     if samples == 0 && start.elapsed() > Duration::from_secs(1) {
         return Err("The microphone gives no sound. Is the app allowed to use it?".into());
     }
-    Ok(done == Some(true))
+    Ok((done == Some(true)).then(|| focus.unwrap_or_else(os::focus)))
 }
 
 /// -55 dB .. -15 dB as 0 .. 1.
@@ -185,7 +187,7 @@ mod tests {
         let (out, audio) = channel();
         let mut loudest = 0f32;
         let file = std::env::var("OUT").unwrap();
-        assert!(record(&std::env::var("MIC").unwrap(), &recv, &out, Some(file.as_ref()), |l| loudest = loudest.max(l)).unwrap());
+        assert!(record(&std::env::var("MIC").unwrap(), &recv, &out, Some(file.as_ref()), |l| loudest = loudest.max(l)).unwrap().is_some());
         drop(out);
         let pcm: Vec<f32> = audio.iter().flatten().collect();
         println!("{} s, loudest {loudest}, names {:?}", pcm.len() as f32 / 16000.0, names());
