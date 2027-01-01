@@ -1,0 +1,24 @@
+[package]
+name = "sozle-android"
+version = "0.2.0"
+edition = "2024"
+
+[lib]
+name = "sozle"
+crate-type = ["cdylib"]
+
+[dependencies]
+sozle-core = { path = "../../core" }
+jni = "0.21"
+nanoserde = { version = "0.2", default-features = false, features = ["json"] }
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+[profile.release.package.tinyasr]
+opt-level = 3
+
+[workspace]

@@ -1,0 +1,38 @@
+# Builds and tests Sözle for every desktop system, and the phone app. Started by hand or by a version tag.
+name: build
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: Windows-x64 }
+          - { os: windows-11-arm, name: Windows-arm64 }
+          - { os: ubuntu-22.04, name: Linux-x64 }
+          - { os: ubuntu-22.04-arm, name: Linux-arm64 }
+          - { os: macos-latest, name: macOS }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      # the recognition test needs recordings and languages, which are not in the repository
+      - run: cargo test --workspace -- --skip engine::
+      - if: runner.os == 'Windows'
+        shell: bash
+        run: cargo build --release -p sozle && mkdir out && cp target/release/sozle.exe out/Sozle.exe
+      - if: runner.os == 'Linux'
+        run: |
+          cargo build --release -p sozle
+          mkdir -p out sozle && cp target/release/sozle package/install-linux.sh package/sozle.desktop assets/sozle.svg sozle/
+          tar -czf out/Sozle-${{ matrix.name }}.tar.gz sozle
+      - if: runner.os == 'macOS'
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin && sh package/macos.sh && mkdir out && cp target/Sozle-macOS.zip out/
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.name }}", path: out }

@@ -1,0 +1,11 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="wrap_content" android:layout_height="wrap_content" android:clipToPadding="false" android:gravity="end" android:orientation="vertical" android:padding="6dp">
+    <TextView android:id="@+id/label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="6dp" android:accessibilityLiveRegion="polite" android:background="@drawable/pill" android:backgroundTint="@color/bubble" android:elevation="3dp" android:paddingHorizontal="12dp" android:paddingVertical="4dp" android:textColor="@color/bubble_ink" android:textSize="14sp" android:visibility="gone" />
+    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:clipToPadding="false">
+        <ImageButton android:id="@+id/cancel" android:layout_width="48dp" android:layout_height="48dp" android:layout_marginEnd="6dp" android:background="@drawable/pill" android:backgroundTint="@color/bubble" android:contentDescription="@string/bubble_cancel" android:elevation="3dp" android:src="@drawable/close" android:tint="@color/bubble_ink" android:visibility="gone" />
+        <org.sozle.Wave android:id="@+id/wave" android:layout_width="92dp" android:layout_height="48dp" android:layout_marginEnd="6dp" android:background="@drawable/pill" android:backgroundTint="@color/bubble" android:elevation="3dp" android:visibility="gone" />
+        <FrameLayout android:layout_width="48dp" android:layout_height="48dp" android:clipChildren="false">
+            <ImageButton android:id="@+id/go" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/pill" android:backgroundTint="@color/bubble" android:contentDescription="@string/bubble_start" android:elevation="3dp" android:src="@drawable/face" android:tint="@color/bubble_ink" />
+            <ProgressBar android:id="@+id/spinner" android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center" android:elevation="4dp" android:indeterminateTint="@color/bubble_ink" android:visibility="gone" />
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

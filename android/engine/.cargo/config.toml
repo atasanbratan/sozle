@@ -1,0 +1,3 @@
+# the engine's 32-bit ARM code is NEON assembly; the NDK assumes NEON on every such phone too
+[target.armv7-linux-androideabi]
+rustflags = ["-C", "target-feature=+neon"]

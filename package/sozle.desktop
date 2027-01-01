@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Sözle
+Comment=Speak instead of typing, in any app
+Exec=sozle
+Icon=sozle
+Categories=Utility;Accessibility;
+Keywords=dictation;voice;speech;
+StartupWMClass=sozle

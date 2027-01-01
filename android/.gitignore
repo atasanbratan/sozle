@@ -1,0 +1,6 @@
+/build
+/app/build
+/engine/target
+/.gradle
+/.kotlin
+local.properties

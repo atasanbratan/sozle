@@ -1,0 +1,5 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingVertical="8dp">
+    <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" android:gravity="center" android:text="@string/ready" android:textAppearance="@android:style/TextAppearance.DeviceDefault.Small" />
+    <ProgressBar android:id="@+id/level" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="16dp" android:importantForAccessibility="no" android:max="50" />
+    <Button android:id="@+id/speak" style="@android:style/Widget.DeviceDefault.Button.Colored" android:layout_width="match_parent" android:layout_height="64dp" android:text="@string/speak" android:textSize="18sp" />
+</LinearLayout>

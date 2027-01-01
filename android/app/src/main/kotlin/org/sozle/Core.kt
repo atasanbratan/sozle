@@ -1,0 +1,102 @@
+package org.sozle
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONArray
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
+
+/** The part that all Sözle apps share, in android/engine: settings, words, history and recognition. */
+object Core {
+    init { System.loadLibrary("sozle") }
+
+    @Volatile private var opened = false
+
+    /** Throws with a reason to show. What can be asked is in android/engine/src/lib.rs. */
+    @JvmStatic private external fun ask(what: String, args: Array<String>): String
+    @JvmStatic external fun write(pcm: FloatArray, id: Long): String
+
+    @Synchronized fun open(c: Context) {
+        if (!opened) ask("open", arrayOf(c.filesDir.path))
+        opened = true
+    }
+
+    fun get(what: String, vararg args: String) = ask(what, arrayOf(*args))
+    fun list(what: String) = JSONArray(get(what)).let { a -> List(a.length()) { a.get(it) } }
+}
+
+val main = Handler(Looper.getMainLooper())
+
+/** Gets the chosen languages, in the background. The only use of the internet. */
+object Downloads {
+    /** Told on the main thread about every change. */
+    var onChange: (() -> Unit)? = null
+    /** Percent; null: nothing to do, or [problem]. */
+    var progress: Int? = null
+        private set
+    var problem: String? = null
+        private set
+
+    fun start() {
+        if (progress != null) return
+        progress = 0
+        problem = null
+        thread {
+            val result = runCatching {
+                var done = 0L
+                while (true) {
+                    val left = Core.list("missing").map { it as JSONArray }
+                    val next = left.firstOrNull() ?: break
+                    val to = File(next.getString(2))
+                    // continues an interrupted download, for as long as something arrives
+                    while (true) {
+                        val before = to.length()
+                        val failed = runCatching { fetch(next.getString(1), to, done, done + left.sumOf { it.getLong(3) }) }.exceptionOrNull() ?: break
+                        if (to.length() <= before) throw failed
+                    }
+                    Core.get("install", next.getString(0)) // checks that the file is the right one
+                    to.delete() // still there only if the language was dropped meanwhile
+                    done += next.getLong(3)
+                }
+            }
+            tell { progress = null; problem = result.exceptionOrNull()?.let { it.message ?: it.toString() } }
+        }
+        onChange?.invoke()
+    }
+
+    private fun fetch(from: String, to: File, done: Long, all: Long) {
+        val c = URL(from).openConnection() as HttpURLConnection
+        c.connectTimeout = 15_000
+        c.readTimeout = 30_000
+        var here = to.length()
+        if (here > 0) c.setRequestProperty("Range", "bytes=$here-")
+        try {
+            if (c.responseCode == 416) return // it was complete
+            if (c.responseCode != 206) here = 0
+            c.inputStream.use { input ->
+                FileOutputStream(to, here > 0).use { out ->
+                    val part = ByteArray(1 shl 16)
+                    var got = done + here
+                    var shown = -1
+                    while (true) {
+                        val n = input.read(part)
+                        if (n < 0) break
+                        out.write(part, 0, n)
+                        got += n
+                        val percent = (got * 100 / all).toInt()
+                        if (percent != shown) tell { progress = percent }
+                        shown = percent
+                    }
+                }
+            }
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private fun tell(change: () -> Unit) = main.post { change(); onChange?.invoke() }.let {}
+}
