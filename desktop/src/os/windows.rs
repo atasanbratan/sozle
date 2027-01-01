@@ -259,6 +259,12 @@ pub fn advice() -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
+    /// No window has this number, so the focus is always elsewhere.
+    #[test]
+    fn types_nothing_after_the_focus_moved() {
+        assert!(matches!(super::Typist.type_text("x", Some((1, 1))), super::Typed::Moved));
+    }
+
     /// Types into whatever has the focus: run by hand with a text box in front.
     #[test]
     #[ignore]
