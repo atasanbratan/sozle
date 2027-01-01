@@ -1,9 +1,9 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="?android:attr/colorBackground" android:fitsSystemWindows="true" android:orientation="vertical">
     <include layout="@layout/speak" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="8dp">
-        <Button android:id="@+id/switch_keyboard" style="?android:attr/borderlessButtonStyle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="2" android:text="@string/switch_keyboard" />
-        <Button android:id="@+id/space" style="?android:attr/borderlessButtonStyle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/space" />
-        <Button android:id="@+id/delete" style="?android:attr/borderlessButtonStyle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/delete" />
-        <Button android:id="@+id/enter" style="?android:attr/borderlessButtonStyle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/enter" />
+        <Button android:id="@+id/switch_keyboard" style="?android:attr/borderlessButtonStyle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_weight="1" android:minWidth="0dp" android:paddingHorizontal="2dp" android:text="@string/switch_keyboard" />
+        <Button android:id="@+id/space" style="?android:attr/borderlessButtonStyle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_weight="1" android:minWidth="0dp" android:paddingHorizontal="2dp" android:text="@string/space" />
+        <Button android:id="@+id/delete" style="?android:attr/borderlessButtonStyle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_weight="1" android:minWidth="0dp" android:paddingHorizontal="2dp" android:text="@string/delete" />
+        <Button android:id="@+id/enter" style="?android:attr/borderlessButtonStyle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_weight="1" android:minWidth="0dp" android:paddingHorizontal="2dp" android:text="@string/enter" />
     </LinearLayout>
 </LinearLayout>

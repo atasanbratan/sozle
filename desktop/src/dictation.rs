@@ -4,6 +4,7 @@ use crate::Event;
 use crate::mic::{self, End};
 use crate::os::{self, Typed};
 use sozle_core::store::now;
+use sozle_core::tr::{fill, t};
 use sozle_core::{Engine, Store, text};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::Duration;
@@ -13,9 +14,6 @@ const IDLE: Duration = Duration::from_secs(30);
 
 /// How often an app without work removes what has become too old to keep.
 const TIDY: Duration = Duration::from_secs(3600);
-
-const SILENCE: &str = "No speech heard";
-const MOVED: &str = "You went to another window";
 
 pub enum Job {
     Dictate(Receiver<End>),
@@ -61,7 +59,7 @@ pub fn start(store: Store, send: impl Fn(Event) + Clone + Send + 'static) -> Sen
                     let tidy = store.tidy(&store.settings());
                     done.and_then(|d| tidy.map(|()| d))
                 }
-                Job::Retry(id) => store.write_again(&mut engine, id).and_then(|t| if t.is_empty() { Err(SILENCE.into()) } else { Ok(Done::Note("Written again".into())) }),
+                Job::Retry(id) => store.write_again(&mut engine, id).and_then(|text| if text.is_empty() { Err(t("No speech heard").into()) } else { Ok(Done::Note(t("Written again").into())) }),
             };
             send(Event::Done(done.unwrap_or_else(Done::Failed)));
         }
@@ -73,7 +71,7 @@ fn dictate(store: &Store, engine: &mut Option<Engine>, typist: &mut os::Typist, 
     let s = store.settings();
     let req = store.request(&s);
     if req.langs.is_empty() {
-        return Err("Choose a language first".into());
+        return Err(t("Choose a language first").into());
     }
     let file = (s.recordings > 0).then(|| store.recording(id));
     // listen first: the models load while the user already speaks
@@ -96,23 +94,23 @@ fn dictate(store: &Store, engine: &mut Option<Engine>, typist: &mut os::Typist, 
         e.warm_up(&req)?;
         if s.live { e.listen(&audio, &req, &mut |text| send(Event::Live(text))) } else { Ok(audio.iter().flatten().collect()) }
     });
-    let focus = match recorder.join().unwrap_or(Err("The recording stopped".into())) {
+    let focus = match recorder.join().unwrap_or(Err(t("The recording stopped").into())) {
         Ok(Some(focus)) => focus,
         Ok(None) => return store.delete(id).map(|()| Done::Cancelled),
         Err(e) => return store.delete(id).and(Err(e)),
     };
-    let w = heard.and_then(|pcm| store.write(engine, &pcm, id)).map_err(|e| if store.has_recording(id) { format!("{e}. The recording is in the history, to try again") } else { e })?;
+    let w = heard.and_then(|pcm| store.write(engine, &pcm, id)).map_err(|e| if store.has_recording(id) { fill(t("{}. The recording is in the history, to try again"), &[&e]) } else { e })?;
     if w.text.is_empty() {
-        return store.delete(id).and(Err(SILENCE.into()));
+        return store.delete(id).and(Err(t("No speech heard").into()));
     }
     let text = text::spaced(&w.text);
     let typed = match typist.type_text(&text, focus) {
-        Typed::Moved if w.kept != Ok(true) => os::copied(&text, MOVED),
-        t => t,
+        Typed::Moved if w.kept != Ok(true) => os::copied(&text, t("You went to another window")),
+        typed => typed,
     };
     Ok(match typed {
         Typed::Yes => w.kept.map(|_| Done::Typed)?,
-        Typed::Moved => Done::Note(format!("{MOVED}. The text is in the history")),
+        Typed::Moved => Done::Note(t("You went to another window. The text is in the history").into()),
         Typed::Copied(why) => Done::Note(why),
     })
 }

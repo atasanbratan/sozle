@@ -1,6 +1,7 @@
 use super::{Caret, Typed, copied, moved, home, start_file, with_clipboard};
 use crate::raster::Canvas;
 use arboard::{GetExtLinux, LinuxClipboardKind, SetExtLinux};
+use sozle_core::tr::{fill, t};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -22,6 +23,13 @@ fn wayland() -> bool {
 
 pub fn data_dir() -> PathBuf {
     std::env::var_os("XDG_DATA_HOME").map_or_else(|| home().join(".local/share"), PathBuf::from).join("sozle")
+}
+
+/// The languages the user wants to read, best first.
+pub fn languages() -> Vec<String> {
+    let set = |name| std::env::var(name).ok().filter(|v| !v.is_empty());
+    let first = ["LC_ALL", "LC_MESSAGES", "LANG"].into_iter().find_map(set);
+    set("LANGUAGE").iter().flat_map(|l| l.split(':')).map(String::from).chain(first).collect()
 }
 
 /// fontconfig knows the font of every desktop, and for every language.
@@ -79,7 +87,7 @@ impl Typist {
         if wayland() {
             // Wayland has no typing for everyone; where the desktop allows it, wtype does it
             let typed = Command::new("wtype").arg("--").arg(text).stderr(Stdio::null()).status();
-            return if typed.is_ok_and(|s| s.success()) { Typed::Yes } else { copied(text, "Wayland does not let apps type") };
+            return if typed.is_ok_and(|s| s.success()) { Typed::Yes } else { copied(text, t("Wayland does not let apps type")) };
         }
         match self.paste(text, into) {
             Ok(true) => Typed::Yes,
@@ -90,14 +98,14 @@ impl Typist {
 
     /// False: the user went elsewhere.
     fn paste(&self, text: &str, into: Focus) -> Result<bool, String> {
-        let bad = |e: &dyn std::fmt::Display| format!("Could not type: {e}");
+        let bad = |e: &dyn std::fmt::Display| fill(t("Could not type: {}"), &[e]);
         let (x, screen) = x11rb::connect(None).map_err(|e| bad(&e))?;
         let root = x.setup().roots[screen].root;
         let modifiers = u16::from(KeyButMask::SHIFT | KeyButMask::CONTROL | KeyButMask::MOD1 | KeyButMask::MOD4);
         let t0 = Instant::now();
         while u16::from(x.query_pointer(root).map_err(|e| bad(&e))?.reply().map_err(|e| bad(&e))?.mask) & modifiers != 0 {
             if t0.elapsed() > Duration::from_secs(5) {
-                return Err("Ctrl, Shift, Alt or Super is held down".into());
+                return Err(t("Ctrl, Shift, Alt or Super is held down").into());
             }
             std::thread::sleep(Duration::from_millis(10));
         }
@@ -105,7 +113,7 @@ impl Typist {
         let (first, count) = (x.setup().min_keycode, x.setup().max_keycode - x.setup().min_keycode + 1);
         let map = x.get_keyboard_mapping(first, count).map_err(|e| bad(&e))?.reply().map_err(|e| bad(&e))?;
         let key = |symbol: u32| map.keysyms.chunks(map.keysyms_per_keycode as usize).position(|k| k.contains(&symbol)).map(|i| first + i as u8);
-        let (shift, insert) = (key(0xFFE1).ok_or("No Shift key")?, key(0xFF63).ok_or("No Insert key")?);
+        let (shift, insert) = (key(0xFFE1).ok_or(t("No Shift key"))?, key(0xFF63).ok_or(t("No Insert key"))?);
 
         if moved(into) {
             return Ok(false);
@@ -141,5 +149,5 @@ pub fn set_autostart(on: bool) -> Result<(), String> {
 }
 
 pub fn advice() -> Option<&'static str> {
-    wayland().then_some("Wayland gives shortcuts only to the desktop itself: in its keyboard settings, add a shortcut that runs \"sozle toggle\". To let sözle type by itself, install wtype.")
+    wayland().then(|| t("Wayland gives shortcuts only to the desktop itself: in its keyboard settings, add a shortcut that runs “sozle toggle”. To let sözle type by itself, install wtype."))
 }

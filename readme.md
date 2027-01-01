@@ -13,6 +13,7 @@ choose.
 - History with search, and the last recordings, so a dictation can be written again if something went wrong.
 - Your own words and names, and corrections for what is always heard wrongly.
 - No clipboard tricks on Windows and macOS: the text is typed. If it cannot be typed, it is copied and you are told.
+- In English, Russian and Turkmen, like your system or as you choose.
 - Nothing runs while you do not speak: no processor use, a few MB of memory.
 - A command line for scripts and AI agents: `sozle help`.
 

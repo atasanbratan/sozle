@@ -12,6 +12,7 @@ mod system;
 
 pub use system::*;
 
+use sozle_core::tr::{fill, t};
 use std::sync::Mutex;
 
 /// What became of a text.
@@ -51,7 +52,7 @@ pub fn copy(text: &str) -> Result<(), String> {
 fn with_clipboard<R>(f: impl FnOnce(&mut arboard::Clipboard) -> Result<R, arboard::Error>) -> Result<R, String> {
     static CLIPBOARD: Mutex<Option<arboard::Clipboard>> = Mutex::new(None);
     let mut c = CLIPBOARD.lock().unwrap();
-    let bad = |e| format!("Clipboard: {e}");
+    let bad = |e| fill(t("Clipboard: {}"), &[&e]);
     if c.is_none() {
         *c = Some(arboard::Clipboard::new().map_err(bad)?);
     }
@@ -61,8 +62,8 @@ fn with_clipboard<R>(f: impl FnOnce(&mut arboard::Clipboard) -> Result<R, arboar
 /// The text is never lost: what cannot be typed is copied, and it is in the history.
 pub fn copied(text: &str, why: &str) -> Typed {
     Typed::Copied(match copy(text) {
-        Ok(()) => format!("{why}. Text copied, press {} to paste", if cfg!(target_os = "macos") { "Cmd+V" } else { "Ctrl+V" }),
-        Err(_) => format!("{why}. The text is in the history"),
+        Ok(()) => fill(t("{}. Text copied, press {} to paste"), &[&why, &if cfg!(target_os = "macos") { "Cmd+V" } else { "Ctrl+V" }]),
+        Err(_) => fill(t("{}. The text is in the history"), &[&why]),
     })
 }
 
@@ -83,5 +84,5 @@ fn start_file(path: std::path::PathBuf, on: bool, content: impl FnOnce(&str) -> 
     } else {
         Ok(())
     };
-    result.map_err(|e| format!("Could not change {}: {e}", path.display()))
+    result.map_err(|e| fill(t("Could not change {}: {}"), &[&path.display(), &e]))
 }

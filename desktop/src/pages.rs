@@ -5,6 +5,7 @@ use crate::{mic, os};
 use egui::{Align, Button, Color32, Layout, Margin, Rect, RichText, ScrollArea, Sense, Stroke, TextEdit, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 use sozle_core::packs::{self, LANGUAGES};
 use sozle_core::store::now;
+use sozle_core::tr::{self, fill, t};
 use sozle_core::{Entry, Mode, Settings, Store, Theme, Word};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -145,8 +146,8 @@ impl Pages {
             // long lines are hard to read
             ui.set_max_width(main.width().min(760.0));
             let trouble = self.trouble.as_ref().or(status.trouble.as_ref());
-            if let Some(t) = trouble {
-                ui.label(RichText::new(t).color(l.red));
+            if let Some(why) = trouble {
+                ui.label(RichText::new(why).color(l.red));
             }
             match self.page {
                 Page::History => self.history(ui, &l, status, &mut act),
@@ -166,7 +167,7 @@ impl Pages {
             heading(ui, "sözle", 21.0);
         });
         ui.add_space(14.0);
-        for (page, name) in [(Page::History, "History"), (Page::Words, "Words"), (Page::Languages, "Languages"), (Page::Settings, "Settings")] {
+        for (page, name) in [(Page::History, t("History")), (Page::Words, t("Words")), (Page::Languages, t("Languages")), (Page::Settings, t("Settings"))] {
             let on = self.page == page;
             let text = if on { RichText::new(name).font(bold(14.5)).color(l.accent) } else { RichText::new(name) };
             let b = Button::new(text).fill(if on { l.card } else { Color32::TRANSPARENT }).stroke(Stroke::NONE).min_size(vec2(ui.available_width(), 34.0)).selected(on).right_text("");
@@ -179,7 +180,7 @@ impl Pages {
         ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
             if let Some((done, of)) = status.download {
                 ui.add(egui::ProgressBar::new(done as f32 / of.max(1) as f32).desired_height(6.0).fill(l.accent));
-                dim(ui, format!("Downloading, {} of {}", mb(done), mb(of)));
+                dim(ui, fill(t("Downloading, {} of {}"), &[&mb(done), &mb(of)]));
             }
         });
         act
@@ -199,14 +200,14 @@ impl Pages {
     /// What to press, or why that does not work.
     fn how(&self, ui: &mut Ui, l: &Look, status: &Status) {
         let how = match self.settings.mode {
-            Mode::Both => "Click into any text field, hold {} and speak. Or tap it to start and stop. Esc cancels.",
-            Mode::Hold => "Click into any text field, hold {} and speak. Esc cancels.",
-            Mode::Tap => "Click into any text field, tap {} to start, and again to stop. Esc cancels.",
+            Mode::Both => t("Click into any text field, hold {} and speak. Or tap it to start and stop. Esc cancels."),
+            Mode::Hold => t("Click into any text field, hold {} and speak. Esc cancels."),
+            Mode::Tap => t("Click into any text field, tap {} to start, and again to stop. Esc cancels."),
         };
         if let Some(why) = &status.shortcut {
             ui.label(RichText::new(why).color(l.red));
         } else {
-            dim(ui, how.replace("{}", &self.settings.shortcut));
+            dim(ui, fill(how, &[&self.settings.shortcut]));
         }
         if let Some(a) = os::advice() {
             dim(ui, a);
@@ -217,32 +218,32 @@ impl Pages {
     fn nothing(&mut self, ui: &mut Ui, what: &str) {
         ui.horizontal(|ui| {
             dim(ui, what);
-            if small(ui, "Clear search") {
+            if small(ui, t("Clear search")) {
                 self.find.clear();
             }
         });
     }
 
     fn history(&mut self, ui: &mut Ui, l: &Look, status: &Status, act: &mut Vec<Action>) {
-        self.title(ui, "History", if self.history.is_empty() { "" } else { "Search" });
+        self.title(ui, t("History"), if self.history.is_empty() { "" } else { t("Search") });
         if !self.ready {
-            ui.horizontal(|ui| {
-                ui.label(if status.download.is_some() { "Your language is being downloaded." } else { "Choose a language first, then you can speak." });
-                if primary(ui, if status.download.is_some() { "Show" } else { "Choose a language" }) {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(if status.download.is_some() { t("Your language is being downloaded.") } else { t("Choose a language first, then you can speak.") });
+                if primary(ui, if status.download.is_some() { t("Show") } else { t("Choose a language") }) {
                     act.extend(self.open(Page::Languages));
                 }
             });
         } else {
             self.how(ui, l, status);
             if let Some(text) = &mut self.practice {
-                ui.add(TextEdit::multiline(text).hint_text("Try it here: click, and speak a sentence").desired_rows(2).desired_width(f32::INFINITY).margin(Margin::symmetric(10, 7)));
+                ui.add(TextEdit::multiline(text).hint_text(t("Try it here: click, and speak a sentence")).desired_rows(2).desired_width(f32::INFINITY).margin(Margin::symmetric(10, 7)));
             }
         }
         ui.add_space(4.0);
         if !self.history.is_empty() {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 dim(ui, kept(&self.settings));
-                if small(ui, "Change") {
+                if small(ui, t("Change")) {
                     act.extend(self.open(Page::Settings));
                 }
             });
@@ -253,9 +254,9 @@ impl Pages {
                 let (r, _) = ui.allocate_exact_size(vec2(84.0, 84.0), Sense::hover());
                 logo(ui.painter(), r);
                 ui.add_space(6.0);
-                heading(ui, "What you say is typed where you write", 18.0);
+                heading(ui, t("What you say is typed where you write"), 18.0);
                 dim(ui, kept(&self.settings));
-                if small(ui, "Change") {
+                if small(ui, t("Change")) {
                     act.extend(self.open(Page::Settings));
                 }
             });
@@ -269,46 +270,49 @@ impl Pages {
                 let e = &self.history[*i];
                 card(ui, l, |ui| {
                     if e.text.is_empty() {
-                        ui.label(RichText::new("Not written yet. The recording is kept.").color(l.dim).italics());
+                        ui.label(RichText::new(t("Not written yet. The recording is kept.")).color(l.dim).italics());
                     } else {
                         ui.add(egui::Label::new(&e.text).wrap().selectable(true));
                     }
                     ui.horizontal(|ui| {
-                        let lang = LANGUAGES.iter().find(|x| x.0 == e.lang).map_or(String::new(), |x| format!(", {}", x.1));
-                        dim(ui, ago(now.saturating_sub(e.id)) + &lang);
+                        let lang = LANGUAGES.iter().find(|x| x.0 == e.lang).map_or(String::new(), |x| format!(", {}", t(x.1)));
+                        // the question needs the room
+                        if self.deleting != Some(e.id) {
+                            dim(ui, ago(now.saturating_sub(e.id)) + &lang);
+                        }
                         let sound = self.store.has_recording(e.id);
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             if status.writing == Some(e.id) {
-                                dim(ui, "Writing…");
+                                dim(ui, t("Writing…"));
                                 return;
                             }
                             if self.deleting == Some(e.id) {
-                                if ui.button("Keep").clicked() {
+                                if ui.button(t("Keep")).clicked() {
                                     self.deleting = None;
                                 }
-                                if ui.button(RichText::new("Delete").color(l.red)).clicked() {
+                                if ui.button(RichText::new(t("Delete")).color(l.red)).clicked() {
                                     delete = Some(e.id);
                                 }
-                                ui.label(if sound { "Delete the text and its recording?" } else { "Delete this text?" });
+                                ui.label(if sound { t("Delete the text and its recording?") } else { t("Delete this text?") });
                                 return;
                             }
                             let again = |ui: &mut Ui, name: &str| ui.add_enabled(!status.busy, Button::new(name)).clicked();
-                            ui.menu_button("More", |ui| {
-                                if sound && !e.text.is_empty() && again(ui, "Write again") {
+                            ui.menu_button(t("More"), |ui| {
+                                if sound && !e.text.is_empty() && again(ui, t("Write again")) {
                                     act.push(Action::Retry(e.id));
                                 }
-                                if ui.button("Delete…").clicked() {
+                                if ui.button(t("Delete…")).clicked() {
                                     self.deleting = Some(e.id);
                                 }
                             });
                             if e.text.is_empty() {
-                                if sound && again(ui, "Try again") {
+                                if sound && again(ui, t("Try again")) {
                                     act.push(Action::Retry(e.id));
                                 }
                                 return;
                             }
                             let copied = self.copied.0 == e.id && time < self.copied.1;
-                            if ui.button(if copied { "Copied" } else { "Copy" }).clicked() {
+                            if ui.button(if copied { t("Copied") } else { t("Copy") }).clicked() {
                                 self.trouble = os::copy(&e.text).err();
                                 if self.trouble.is_none() {
                                     self.copied = (e.id, time + 2.0);
@@ -319,23 +323,23 @@ impl Pages {
                     });
                 });
             }
-            ui.horizontal(|ui| {
-                if found.len() > self.shown && ui.button("Show more").clicked() {
+            ui.horizontal_wrapped(|ui| {
+                if found.len() > self.shown && ui.button(t("Show more")).clicked() {
                     self.shown += SHOWN;
                 }
                 if found.is_empty() {
-                    self.nothing(ui, "Nothing found");
+                    self.nothing(ui, t("Nothing found"));
                 } else if self.clearing {
-                    ui.label("Delete all texts and recordings?");
-                    if ui.button(RichText::new("Delete all").color(l.red)).clicked() {
+                    ui.label(t("Delete all texts and recordings?"));
+                    if ui.button(RichText::new(t("Delete all")).color(l.red)).clicked() {
                         self.trouble = self.store.clear().err();
                         self.clearing = false;
                         self.refresh(); // shows what could not be deleted
                     }
-                    if ui.button("Keep").clicked() {
+                    if ui.button(t("Keep")).clicked() {
                         self.clearing = false;
                     }
-                } else if find.is_empty() && small(ui, "Delete all…") {
+                } else if find.is_empty() && small(ui, t("Delete all…")) {
                     self.clearing = true;
                 }
             });
@@ -348,8 +352,8 @@ impl Pages {
     }
 
     fn words(&mut self, ui: &mut Ui, l: &Look) {
-        self.title(ui, "Words", "");
-        dim(ui, "Names and words that should be written your way. A word alone is a hint how to spell it; with what is heard, it replaces that.");
+        self.title(ui, t("Words"), "");
+        dim(ui, t("Names and words that should be written your way. A word alone is a hint how to spell it; with what is heard, it replaces that."));
         ui.add_space(4.0);
         let mut add = false;
         card(ui, l, |ui| {
@@ -357,7 +361,7 @@ impl Pages {
             let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
             let mut first = None;
             ui.horizontal(|ui| {
-                for (name, hint, text) in [("Write this", "sözle", &mut self.word), ("When you hear (optional)", "sozle, sersle", &mut self.heard)] {
+                for (name, hint, text) in [(t("Write this"), "sözle", &mut self.word), (t("When you hear (optional)"), "sozle, sersle", &mut self.heard)] {
                     ui.vertical(|ui| {
                         ui.set_width(width);
                         let label = ui.label(name);
@@ -367,9 +371,9 @@ impl Pages {
                     });
                 }
             });
-            ui.horizontal(|ui| {
-                add |= primary(ui, if self.editing.is_some() { "Save" } else { "Add" });
-                if self.editing.is_some() && ui.button("Cancel").clicked() {
+            ui.horizontal_wrapped(|ui| {
+                add |= primary(ui, if self.editing.is_some() { t("Save") } else { t("Add") });
+                if self.editing.is_some() && ui.button(t("Cancel")).clicked() {
                     self.editing = None;
                     (self.word, self.heard) = Default::default();
                 }
@@ -377,12 +381,12 @@ impl Pages {
                 // a heard form means one word only, so it would move
                 let moves = heard.iter().find_map(|h| Some((h, self.words.iter().find(|w| Some(&w.text) != self.editing.as_ref() && w.text != word && w.heard.iter().any(|x| x.to_lowercase() == h.to_lowercase()))?)));
                 if let Some((h, w)) = moves {
-                    dim(ui, format!("“{h}” is written “{}” now. This changes it.", w.text));
+                    dim(ui, fill(t("“{}” is written “{}” now. This changes it."), &[h, &w.text]));
                 } else if !word.is_empty() && !heard.is_empty() {
                     dim(ui, format!("{} → {word}", heard.join(" / ")));
                 }
                 if self.word_missing {
-                    ui.label(RichText::new("Write the word as it should look").color(l.red));
+                    ui.label(RichText::new(t("Write the word as it should look")).color(l.red));
                 }
             });
             if add && let Some(b) = first {
@@ -407,13 +411,13 @@ impl Pages {
                     ui.horizontal(|ui| {
                         ui.label(&w.text);
                         if !w.heard.is_empty() {
-                            dim(ui, format!("when you hear {}", w.heard.join(", ")));
+                            dim(ui, fill(t("when you hear {}"), &[&w.heard.join(", ")]));
                         }
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if small(ui, "Remove") {
+                            if small(ui, t("Remove")) {
                                 remove = Some(w.text.clone());
                             }
-                            if small(ui, "Edit") {
+                            if small(ui, t("Edit")) {
                                 (self.word, self.heard, self.word_missing) = (w.text.clone(), w.heard.join(", "), false);
                                 self.editing = Some(w.text.clone());
                             }
@@ -430,36 +434,36 @@ impl Pages {
     }
 
     fn languages(&mut self, ui: &mut Ui, l: &Look, status: &Status, act: &mut Vec<Action>) {
-        self.title(ui, "Languages", "Search");
+        self.title(ui, t("Languages"), t("Search"));
         let left: u64 = self.store.missing().iter().map(|p| p.size).sum();
         if self.settings.langs.is_empty() {
-            ui.label("Which languages do you speak? They are downloaded once, then everything works without internet.");
+            ui.label(t("Which languages do you speak? They are downloaded once, then everything works without internet."));
         } else if left == 0 {
-            dim(ui, "Ready: sözle hears by itself which of these you speak. Turning one off also removes its files.");
+            dim(ui, t("Ready: sözle hears by itself which of these you speak. Turning one off also removes its files."));
             self.how(ui, l, status);
-            if self.history.is_empty() && primary(ui, "Try it") {
+            if self.history.is_empty() && primary(ui, t("Try it")) {
                 act.extend(self.open(Page::History));
                 return;
             }
         } else if status.download.is_none() {
             ui.horizontal(|ui| {
-                ui.label(format!("{} still to download.", mb(left)));
-                if primary(ui, "Try again") {
+                ui.label(fill(t("{} still to download."), &[&mb(left)]));
+                if primary(ui, t("Try again")) {
                     act.push(Action::Save(self.settings.clone()));
                 }
             });
         }
         if let Some((done, of)) = status.download {
-            dim(ui, format!("Downloading, {} of {}. You can close this window.", mb(done), mb(of)));
+            dim(ui, fill(t("Downloading, {} of {}. You can close this window."), &[&mb(done), &mb(of)]));
         }
         ui.add_space(4.0);
         let find = self.find.trim().to_lowercase();
         let chosen = |s: &Settings, code: &str| s.langs.iter().any(|x| x == code);
-        let mut all: Vec<_> = LANGUAGES.iter().zip(&self.sizes).filter(|((c, e, n), _)| *c == find || e.to_lowercase().contains(&find) || n.to_lowercase().contains(&find)).collect();
+        let mut all: Vec<_> = LANGUAGES.iter().zip(&self.sizes).filter(|((c, e, n), _)| *c == find || e.to_lowercase().contains(&find) || t(e).to_lowercase().contains(&find) || n.to_lowercase().contains(&find)).collect();
         all.sort_by_key(|(x, _)| !self.first.iter().any(|f| f == x.0));
         let mut changed = false;
         if all.is_empty() {
-            return self.nothing(ui, "No language found");
+            return self.nothing(ui, t("No language found"));
         }
         ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             for ((code, english, native), size) in all {
@@ -468,13 +472,14 @@ impl Pages {
                         // fonts for other alphabets are only loaded for languages in use
                         let font = egui::TextStyle::Body.resolve(ui.style());
                         let readable = ui.fonts_mut(|f| f.has_glyphs(&font, native));
-                        ui.label(if readable { *native } else { *english });
-                        if readable && native != english {
-                            dim(ui, *english);
+                        let name = t(english);
+                        ui.label(if readable { native } else { name });
+                        if readable && *native != name {
+                            dim(ui, name);
                         }
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             let mut on = chosen(&self.settings, code);
-                            if switch(ui, &mut on, english) {
+                            if switch(ui, &mut on, name) {
                                 self.settings.langs.retain(|x| x != code);
                                 if on {
                                     self.settings.langs.push(code.to_string());
@@ -484,7 +489,7 @@ impl Pages {
                             if !on && *size > 0 {
                                 dim(ui, mb(*size));
                             } else if on && packs::recognizer(&self.store.dir, code).is_none() {
-                                dim(ui, if status.download.is_some() { "downloading" } else { "not downloaded" });
+                                dim(ui, if status.download.is_some() { t("downloading") } else { t("not downloaded") });
                             }
                         });
                     });
@@ -497,55 +502,66 @@ impl Pages {
     }
 
     fn settings(&mut self, ui: &mut Ui, l: &Look, status: &Status, act: &mut Vec<Action>) {
-        self.title(ui, "Settings", "");
+        self.title(ui, t("Settings"), "");
         let mut s = self.settings.clone();
         ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-            group(ui, "Dictation");
-            row(ui, l, "Shortcut", status.shortcut.as_deref().unwrap_or("Works in every app"), |ui| {
-                let text = if self.capturing { "Press the new keys…" } else { &s.shortcut };
+            group(ui, t("Dictation"));
+            row(ui, l, t("Shortcut"), status.shortcut.as_deref().unwrap_or(t("Works in every app")), |ui| {
+                let text = if self.capturing { t("Press the new keys…") } else { &s.shortcut };
                 if ui.button(text).clicked() {
                     self.capturing = !self.capturing;
                     act.push(Action::Capture(self.capturing));
                 }
             });
-            row(ui, l, "How it listens", "", |ui| {
-                choice(ui, &mut s.mode, &[(Mode::Both, "Hold or tap"), (Mode::Hold, "Hold"), (Mode::Tap, "Tap")]);
+            row(ui, l, t("How it listens"), "", |ui| {
+                choice(ui, &mut s.mode, &[(Mode::Both, t("Hold or tap")), (Mode::Hold, t("Hold")), (Mode::Tap, t("Tap"))]);
             });
-            row(ui, l, "Microphone", "", |ui| {
-                let name = if s.mic.is_empty() { "System default" } else { &s.mic }.to_string();
+            row(ui, l, t("Microphone"), "", |ui| {
+                let name = if s.mic.is_empty() { t("System default") } else { &s.mic }.to_string();
                 egui::ComboBox::from_id_salt("mic").selected_text(name).width(260.0).truncate().show_ui(ui, |ui| {
-                    ui.selectable_value(&mut s.mic, String::new(), "System default");
+                    ui.selectable_value(&mut s.mic, String::new(), t("System default"));
                     for m in &self.mics {
                         ui.selectable_value(&mut s.mic, m.clone(), m);
                     }
                 });
             });
-            row(ui, l, "Show words while I speak", "Off: a little less work for the computer", |ui| {
-                switch(ui, &mut s.live, "Show words while I speak");
+            row(ui, l, t("Show words while I speak"), t("Off: a little less work for the computer"), |ui| {
+                switch(ui, &mut s.live, t("Show words while I speak"));
             });
-            row(ui, l, "Sounds", "Two soft notes when it starts and stops", |ui| {
-                switch(ui, &mut s.sounds, "Sounds");
+            row(ui, l, t("Sounds"), t("Two soft notes when it starts and stops"), |ui| {
+                switch(ui, &mut s.sounds, t("Sounds"));
             });
-            row(ui, l, "Start with the computer", "", |ui| {
-                if switch(ui, &mut self.autostart, "Start with the computer") {
+            row(ui, l, t("Start with the computer"), "", |ui| {
+                if switch(ui, &mut self.autostart, t("Start with the computer")) {
                     self.trouble = os::set_autostart(self.autostart).err();
                     self.autostart = os::autostart();
                 }
             });
-            group(ui, "Privacy");
+            group(ui, t("Privacy"));
             dim(ui, kept(&s));
-            row(ui, l, "Keep the history", "Older texts and their recordings are deleted", |ui| {
-                choice(ui, &mut s.keep_days, &[(0, "Always"), (30, "30 days"), (7, "7 days")]);
+            row(ui, l, t("Keep the history"), t("Older texts and their recordings are deleted"), |ui| {
+                choice(ui, &mut s.keep_days, &[(0, t("Always")), (30, t("30 days")), (7, t("7 days"))]);
             });
-            row(ui, l, "Keep recordings", "To write one again if it went wrong", |ui| {
-                choice(ui, &mut s.recordings, &[(10, "Last 10"), (50, "Last 50"), (0, "None")]);
+            row(ui, l, t("Keep recordings"), t("To write one again if it went wrong"), |ui| {
+                choice(ui, &mut s.recordings, &[(10, t("Last 10")), (50, t("Last 50")), (0, t("None"))]);
             });
-            group(ui, "Appearance");
-            row(ui, l, "Look", "", |ui| {
-                choice(ui, &mut s.theme, &[(Theme::System, "System"), (Theme::Light, "Light"), (Theme::Dark, "Dark")]);
+            group(ui, t("Appearance"));
+            row(ui, l, t("App language"), "", |ui| {
+                let mut lang = tr::LANGUAGES.iter().map(|x| x.0).find(|x| *x == s.app_lang).unwrap_or("");
+                let names = [[("", t("System"))].as_slice(), &tr::LANGUAGES].concat();
+                let now = names.iter().find(|x| x.0 == lang).map_or("", |x| x.1);
+                egui::ComboBox::from_id_salt("lang").selected_text(now).width(160.0).show_ui(ui, |ui| {
+                    for (code, name) in names {
+                        ui.selectable_value(&mut lang, code, name);
+                    }
+                });
+                s.app_lang = lang.into();
+            });
+            row(ui, l, t("Look"), "", |ui| {
+                choice(ui, &mut s.theme, &[(Theme::System, t("System")), (Theme::Light, t("Light")), (Theme::Dark, t("Dark"))]);
             });
             ui.add_space(4.0);
-            dim(ui, format!("sözle {}. Speech recognition by TinyASR (Telegram), on this computer only.", env!("CARGO_PKG_VERSION")));
+            dim(ui, fill(t("sözle {}. Speech recognition by TinyASR (Telegram), on this computer only."), &[&env!("CARGO_PKG_VERSION")]));
         });
         if self.capturing
             && let Some(keys) = ui.input(pressed)
@@ -590,8 +606,9 @@ fn card<R>(ui: &mut Ui, l: &Look, add: impl FnOnce(&mut Ui) -> R) {
 
 fn row(ui: &mut Ui, l: &Look, name: &str, more: &str, control: impl FnOnce(&mut Ui)) {
     card(ui, l, |ui| {
+        let narrow = ui.available_width() < 590.0; // then the longest explanation has no room beside its control
         ui.horizontal(|ui| {
-            if more.is_empty() {
+            if more.is_empty() || narrow {
                 ui.label(name);
             } else {
                 ui.vertical(|ui| {
@@ -602,6 +619,9 @@ fn row(ui: &mut Ui, l: &Look, name: &str, more: &str, control: impl FnOnce(&mut 
             }
             ui.with_layout(Layout::right_to_left(Align::Center), control);
         });
+        if narrow && !more.is_empty() {
+            dim(ui, more);
+        }
     });
 }
 
@@ -612,9 +632,9 @@ fn group(ui: &mut Ui, name: &str) {
 
 /// What stays on the computer, in words.
 fn kept(s: &Settings) -> String {
-    let texts = if s.keep_days == 0 { "Texts stay until you delete them".into() } else { format!("Texts stay for {} days", s.keep_days) };
-    let sound = if s.recordings == 0 { "Recordings are not kept".into() } else { format!("The last {} recordings are kept too", s.recordings) };
-    format!("Only on this computer. {texts}. {sound}.")
+    let texts = if s.keep_days == 0 { t("Texts stay until you delete them.").into() } else { fill(t("Texts stay for {} days."), &[&s.keep_days]) };
+    let sound = if s.recordings == 0 { t("Recordings are not kept.").into() } else { fill(t("The last {} recordings are kept too."), &[&s.recordings]) };
+    format!("{} {texts} {sound}", t("Only on this computer."))
 }
 
 fn parts(heard: &str) -> Vec<String> {
@@ -626,16 +646,16 @@ fn small(ui: &mut Ui, text: &str) -> bool {
 }
 
 fn mb(bytes: u64) -> String {
-    format!("{} MB", bytes.div_ceil(1_000_000))
+    fill(t("{} MB"), &[&bytes.div_ceil(1_000_000)])
 }
 
 pub fn ago(ms: u64) -> String {
     let m = ms / 60_000;
-    let (n, unit) = match m {
-        0 => return "Now".into(),
-        1..60 => (m, "minute"),
-        60..1440 => (m / 60, "hour"),
-        _ => (m / 1440, "day"),
+    let (n, one, more) = match m {
+        0 => return t("Now").into(),
+        1..60 => (m, t("1 minute ago"), t("{} minutes ago")),
+        60..1440 => (m / 60, t("1 hour ago"), t("{} hours ago")),
+        _ => (m / 1440, t("1 day ago"), t("{} days ago")),
     };
-    format!("{n} {unit}{} ago", if n == 1 { "" } else { "s" })
+    if n == 1 { one.into() } else { fill(more, &[&n]) }
 }

@@ -1,11 +1,13 @@
 use super::{Caret, Typed, copied, moved};
 use crate::raster::Canvas;
+use sozle_core::tr::{fill, t};
 use std::ffi::c_void;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::*;
+use windows::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
@@ -16,7 +18,7 @@ use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{AccessibleObjectFromWindow, IAccessible};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{Interface, PCWSTR, w};
+use windows::core::{Interface, PCWSTR, PWSTR, w};
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::{Window, WindowAttributes};
 
@@ -25,6 +27,14 @@ pub const PRESENTS: bool = true;
 
 pub fn data_dir() -> PathBuf {
     std::env::var_os("LOCALAPPDATA").map_or_else(super::home, PathBuf::from).join("sozle")
+}
+
+/// The languages the user wants to read, best first.
+pub fn languages() -> Vec<String> {
+    let (mut count, mut size, mut names) = (0, 512, [0u16; 512]);
+    // SAFETY: the buffer is as long as it says
+    let _ = unsafe { GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, Some(PWSTR(names.as_mut_ptr())), &mut size) };
+    names.split(|c| *c == 0).filter(|n| !n.is_empty()).map(String::from_utf16_lossy).collect()
 }
 
 /// Regular, bold, and more for scripts the first two lack.
@@ -195,13 +205,13 @@ impl Typist {
             return Typed::Moved;
         }
         if above_us() {
-            return copied(text, "This app runs as administrator");
+            return copied(text, t("This app runs as administrator"));
         }
         let t0 = Instant::now();
         // SAFETY: no pointers
         while MODIFIERS.iter().any(|k| unsafe { GetAsyncKeyState(k.0 as i32) } < 0) {
             if t0.elapsed() > Duration::from_secs(5) {
-                return copied(text, "Ctrl, Shift, Alt or Win is held down");
+                return copied(text, t("Ctrl, Shift, Alt or Win is held down"));
             }
             std::thread::sleep(Duration::from_millis(10));
         }
@@ -213,7 +223,7 @@ impl Typist {
             }
             // SAFETY: the slice is valid INPUT structs of the size given
             if unsafe { SendInput(batch, size_of::<INPUT>() as i32) } as usize != batch.len() {
-                return copied(text, "Windows blocked typing here");
+                return copied(text, t("Windows blocked typing here"));
             }
             std::thread::sleep(Duration::from_millis(5));
         }
@@ -239,7 +249,7 @@ pub fn set_autostart(on: bool) -> Result<(), String> {
             RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, w!("sozle"))
         }
     };
-    if r.is_ok() || (!on && r == ERROR_FILE_NOT_FOUND) { Ok(()) } else { Err(format!("Could not change the start of Windows: {}", r.to_hresult().message())) }
+    if r.is_ok() || (!on && r == ERROR_FILE_NOT_FOUND) { Ok(()) } else { Err(fill(t("Could not change the start of Windows: {}"), &[&r.to_hresult().message()])) }
 }
 
 /// Something only this system needs the user to do before dictation works.

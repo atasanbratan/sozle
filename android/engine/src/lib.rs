@@ -5,7 +5,7 @@ use jni::objects::{JClass, JFloatArray, JObjectArray, JString};
 use jni::sys::{jlong, jstring};
 use nanoserde::SerJson;
 use sozle_core::packs::{self, LANGUAGES, Pack, recognizer, remove_unused};
-use sozle_core::{Engine, Settings, Store, text};
+use sozle_core::{Engine, Settings, Store, text, tr};
 use std::error::Error;
 use std::sync::{Mutex, OnceLock};
 
@@ -89,18 +89,23 @@ fn ask(what: &str, a: &[&str]) -> Result<String, String> {
         }
         return Ok(String::new());
     }
+    // the language of texts and errors, from strings.xml
+    if let ("speak", [code]) = (what, a) {
+        tr::set([code]);
+        return Ok(String::new());
+    }
     let s = store()?;
     let id = |x: &str| x.parse::<u64>().map_err(|e| e.to_string());
     let done = |()| String::new();
     match (what, a) {
         ("ready", []) => Ok(s.ready().to_string()),
-        // [code, English name, own name, chosen, here, bytes to download]
+        // [code, name, own name, chosen, here, bytes to download]
         ("languages", []) => {
             let langs = s.settings().langs;
             Ok(list(LANGUAGES.iter().map(|(code, english, native)| {
                 let (on, here) = (langs.iter().any(|l| l == code), recognizer(&s.dir, code).is_some());
                 let size: u64 = packs::missing(&s.dir, &[code.to_string()]).iter().map(|p| p.size).sum();
-                format!("[{},{},{},{on},{here},{size}]", code.serialize_json(), english.serialize_json(), native.serialize_json())
+                format!("[{},{},{},{on},{here},{size}]", code.serialize_json(), tr::t(english).serialize_json(), native.serialize_json())
             })))
         }
         ("choose", [lang, on]) => {
@@ -121,7 +126,7 @@ fn ask(what: &str, a: &[&str]) -> Result<String, String> {
         ("install", [file]) => s.missing().iter().find(|p: &&Pack| p.file == *file).map_or(Ok(()), |p| p.install(&s.dir)).map(done),
         // newest first: [id, text, language, recording kept]
         ("history", []) => Ok(list(s.history()?.iter().rev().map(|e| {
-            let lang = LANGUAGES.iter().find(|l| l.0 == e.lang).map_or("", |l| l.1);
+            let lang = LANGUAGES.iter().find(|l| l.0 == e.lang).map_or("", |l| tr::t(l.1));
             format!("[{},{},{},{}]", e.id, e.text.serialize_json(), lang.serialize_json(), s.has_recording(e.id))
         }))),
         ("begin", [x]) => {
@@ -163,6 +168,10 @@ mod tests {
         assert_eq!(ask("ready", &[]).unwrap(), "false");
         ask("choose", &["tk", "true"]).unwrap();
         assert!(ask("languages", &[]).unwrap().contains(r#"["tk","Turkmen","Türkmençe",true,false,"#));
+        ask("speak", &["ru"]).unwrap();
+        assert!(ask("languages", &[]).unwrap().contains(r#"["tk","Туркменский","Türkmençe",true"#));
+        assert_eq!(ask("set word", &["", " ", ""]), Err("Слово пустое".into()));
+        ask("speak", &["en"]).unwrap();
         let missing = ask("missing", &[]).unwrap();
         assert!(missing.starts_with("[[\"") && missing.contains("https://") && missing.matches("],[").count() == 2, "{missing}");
         ask("set word", &["", "sözle", "sozle, \"x\""]).unwrap();

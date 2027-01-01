@@ -52,7 +52,7 @@ fn after(s: &str, heard: &[char]) -> Option<usize> {
 /// Ready for the next sentence, unless the language does not put spaces between words.
 pub fn spaced(text: &str) -> String {
     let no_space = |c: char| matches!(c, '\u{0E00}'..='\u{0EFF}' | '\u{1000}'..='\u{109F}' | '\u{1780}'..='\u{17FF}' | '\u{3000}'..='\u{9FFF}' | '\u{FF00}'..='\u{FFEF}');
-    if text.chars().last().is_some_and(no_space) { text.into() } else { format!("{text} ") }
+    if text.chars().last().is_none_or(no_space) { text.into() } else { format!("{text} ") }
 }
 
 #[cfg(test)]
@@ -75,5 +75,6 @@ mod tests {
     fn a_space_follows_unless_the_language_has_none() {
         assert_eq!(spaced("Salam."), "Salam. ");
         assert_eq!(spaced("你好。"), "你好。");
+        assert_eq!(spaced(""), ""); // silence types nothing
     }
 }

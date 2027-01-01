@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -21,6 +22,8 @@ private const val BUBBLE = 1
 class MainActivity : Activity() {
     private lateinit var text: EditText
     private lateinit var panel: SpeakPanel
+
+    override fun attachBaseContext(c: Context) = super.attachBaseContext(speaking(c))
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -55,6 +58,7 @@ class MainActivity : Activity() {
             R.string.languages to { open(Page.LANGUAGES) },
             R.string.bubble to { if (micAllowed(this)) explainBubble() else askMic(BUBBLE) },
             R.string.keyboard to { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
+            R.string.app_language to ::language,
             R.string.clear to ::clear,
         )
         PopupMenu(this, button).apply {
@@ -63,10 +67,20 @@ class MainActivity : Activity() {
         }.show()
     }
 
+    private fun language() {
+        val of = listOf("" to getString(R.string.system), "en" to "English", "ru" to "Русский", "tk" to "Türkmençe")
+        AlertDialog.Builder(this).setTitle(R.string.app_language).setNegativeButton(R.string.cancel, null)
+            .setSingleChoiceItems(of.map { it.second }.toTypedArray(), of.indexOfFirst { it.first == prefs(this).getString("language", "") }) { d, i ->
+                d.dismiss()
+                prefs(this).edit().putString("language", of[i].first).apply()
+                recreate()
+            }.show()
+    }
+
     private fun clear() {
         AlertDialog.Builder(this).setMessage(R.string.clear_ask)
             .setPositiveButton(R.string.clear) { _, _ -> text.text.clear(); save() }
-            .setNegativeButton(android.R.string.cancel, null).show()
+            .setNegativeButton(R.string.cancel, null).show()
     }
 
     private fun open(page: Page) = startActivity(Intent(this, ListActivity::class.java).putExtra("page", page.name))
@@ -91,7 +105,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle(R.string.bubble).setMessage(R.string.bubble_how)
             .setPositiveButton(R.string.bubble_open) { _, _ -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             .setNeutralButton(R.string.bubble_blocked) { _, _ -> openAppInfo() }
-            .setNegativeButton(android.R.string.cancel, null).show()
+            .setNegativeButton(R.string.cancel, null).show()
     }
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, results: IntArray) {

@@ -3,11 +3,12 @@ use crate::raster::Canvas;
 use objc2::{class, msg_send};
 use objc2::rc::Retained;
 use objc2::runtime::NSObject;
-use objc2_core_foundation::CFData;
+use objc2_core_foundation::{CFArray, CFData, CFLocale, CFRetained, CFString};
 use objc2_core_graphics::{
     CGBitmapInfo, CGColorRenderingIntent, CGColorSpace, CGDataProvider, CGEvent, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventTapLocation, CGImage, CGImageAlphaInfo, CGImageByteOrderInfo,
 };
 use objc2_quartz_core::{CALayer, CATransaction};
+use sozle_core::tr::t;
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -57,6 +58,14 @@ pub fn trim_memory() {}
 
 pub fn data_dir() -> PathBuf {
     home().join("Library/Application Support/sozle")
+}
+
+/// The languages the user wants to read, best first.
+pub fn languages() -> Vec<String> {
+    let Some(all) = CFLocale::preferred_languages() else { return vec![] };
+    // SAFETY: documented to be an array of strings
+    let all: CFRetained<CFArray<CFString>> = unsafe { CFRetained::cast_unchecked(all) };
+    all.iter().map(|l| l.to_string()).collect()
 }
 
 pub fn fonts(langs: &[String]) -> (String, String, Vec<String>) {
@@ -110,14 +119,14 @@ impl Typist {
         // SAFETY: takes nothing and returns a bool
         if !unsafe { AXIsProcessTrusted() } {
             let _ = Command::new("open").arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility").spawn();
-            return copied(text, "Allow sözle in Accessibility settings");
+            return copied(text, t("Allow sözle in Accessibility settings"));
         }
         let held = || CGEventSource::flags_state(CGEventSourceStateID::HIDSystemState);
         let modifiers = CGEventFlags::MaskCommand | CGEventFlags::MaskControl | CGEventFlags::MaskAlternate | CGEventFlags::MaskShift;
         let t0 = Instant::now();
         while held().intersects(modifiers) {
             if t0.elapsed() > Duration::from_secs(5) {
-                return copied(text, "Cmd, Ctrl, Option or Shift is held down");
+                return copied(text, t("Cmd, Ctrl, Option or Shift is held down"));
             }
             std::thread::sleep(Duration::from_millis(10));
         }
@@ -135,7 +144,7 @@ impl Typist {
                 return Typed::Moved;
             }
             for down in [true, false] {
-                let Some(e) = CGEvent::new_keyboard_event(None, 0, down) else { return copied(text, "macOS blocked typing here") };
+                let Some(e) = CGEvent::new_keyboard_event(None, 0, down) else { return copied(text, t("macOS blocked typing here")) };
                 CGEvent::set_flags(Some(&e), CGEventFlags(0));
                 // SAFETY: the pointer and length are of a live Vec
                 unsafe { CGEvent::keyboard_set_unicode_string(Some(&e), p.len() as _, p.as_ptr()) };
@@ -173,5 +182,5 @@ pub fn set_autostart(on: bool) -> Result<(), String> {
 
 pub fn advice() -> Option<&'static str> {
     // SAFETY: takes nothing and returns a bool
-    (!unsafe { AXIsProcessTrusted() }).then_some("To type into other apps, allow sözle in System Settings, Privacy & Security, Accessibility.")
+    (!unsafe { AXIsProcessTrusted() }).then(|| t("To type into other apps, allow sözle in System Settings, Privacy & Security, Accessibility."))
 }

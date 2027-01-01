@@ -1,5 +1,6 @@
 //! Languages and the model files that recognize them: what exists, what is installed, installing a download.
 
+use crate::tr::{fill, t};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
@@ -133,13 +134,13 @@ impl Pack {
     /// Checks and unpacks the finished [`Self::download`], and removes it.
     pub fn install(&self, dir: &Path) -> Result<(), String> {
         let (gz, file) = (self.download(dir), folder(dir).join(self.file));
-        let bytes = std::fs::read(&gz).map_err(|e| format!("Download not found: {e}"))?;
+        let bytes = std::fs::read(&gz).map_err(|e| fill(t("Download not found: {}"), &[&e]))?;
         let _ = std::fs::remove_file(&gz);
         let hash: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
         if hash != self.sha256 {
-            return Err("The download is damaged. Please try again".into());
+            return Err(t("The download is damaged. Please try again").into());
         }
-        let out = gunzip(&bytes).ok_or("The download cannot be unpacked")?;
+        let out = gunzip(&bytes).ok_or(t("The download cannot be unpacked"))?;
         let part = file.with_extension("part");
         let write = || {
             let mut f = std::fs::File::create(&part)?;
@@ -148,7 +149,7 @@ impl Pack {
             drop(f);
             std::fs::rename(&part, &file)
         };
-        write().map_err(|e| format!("Could not save the language: {e}"))
+        write().map_err(|e| fill(t("Could not save the language: {}"), &[&e]))
     }
 }
 

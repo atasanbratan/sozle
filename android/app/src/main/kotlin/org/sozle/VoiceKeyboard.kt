@@ -10,10 +10,12 @@ import android.view.inputmethod.EditorInfo
 /** Dictates into any app. */
 class VoiceKeyboard : InputMethodService() {
     private var panel: SpeakPanel? = null
+    private var language = ""
 
     override fun onCreateInputView(): View {
         panel?.dictation?.cancel()
-        val v = View.inflate(ContextThemeWrapper(this, R.style.App), R.layout.keyboard, null)
+        language = code()
+        val v = View.inflate(ContextThemeWrapper(speaking(this), R.style.App), R.layout.keyboard, null)
         val app = { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         panel = SpeakPanel(v, app, app) { currentInputConnection?.commitText(it, 1) }
         v.findViewById<View>(R.id.switch_keyboard).setOnClickListener {
@@ -29,8 +31,12 @@ class VoiceKeyboard : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        if (!restarting) panel?.refresh() // a language may have arrived
+        if (!restarting && language != code()) setInputView(onCreateInputView())
+        else if (!restarting) panel?.refresh() // a language may have arrived
     }
+
+    /** The language the app is in now: this service outlives a change of it. */
+    private fun code() = speaking(this).getString(R.string.code)
 
     /** A hidden keyboard must not listen. */
     override fun onFinishInputView(finishingInput: Boolean) {

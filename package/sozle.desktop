@@ -2,6 +2,8 @@
 Type=Application
 Name=sözle
 Comment=Speak instead of typing, in any app
+Comment[ru]=Говорите вместо того, чтобы печатать, в любом приложении
+Comment[tk]=Islendik programmada ýazmagyň ýerine gürläň
 Exec=sozle
 Icon=sozle
 Categories=Utility;Accessibility;

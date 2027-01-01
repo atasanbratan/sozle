@@ -3,6 +3,7 @@
 use crate::os::{self, Focus};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, Sample, SampleFormat, SizedSample};
+use sozle_core::tr::{fill, t};
 use sozle_core::wav::{Resampler, Writer};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -44,11 +45,11 @@ fn open(name: &str, heard: Sender<Result<Vec<f32>, String>>) -> Result<(Option<c
         return Ok((None, 16000));
     }
     let device = if name.is_empty() {
-        cpal::default_host().default_input_device().ok_or("No microphone found")?
+        cpal::default_host().default_input_device().ok_or(t("No microphone found"))?
     } else {
-        devices().into_iter().find(|(n, _)| n == name).ok_or(format!("Microphone not connected: {name}"))?.1
+        devices().into_iter().find(|(n, _)| n == name).ok_or_else(|| fill(t("Microphone not connected: {}"), &[&name]))?.1
     };
-    let bad = |e: cpal::Error| format!("Microphone: {e}");
+    let bad = |e: cpal::Error| fill(t("Microphone: {}"), &[&e]);
     let supported = device.default_input_config().map_err(bad)?;
     let config = supported.config();
     fn build<T: SizedSample>(device: &cpal::Device, config: cpal::StreamConfig, heard: Sender<Result<Vec<f32>, String>>) -> Result<cpal::Stream, cpal::Error>
@@ -65,7 +66,7 @@ fn open(name: &str, heard: Sender<Result<Vec<f32>, String>>) -> Result<(Option<c
             move |e: cpal::Error| {
                 // the others (a dropped buffer, a rerouted device) do not end the stream
                 if matches!(e.kind(), cpal::ErrorKind::DeviceNotAvailable | cpal::ErrorKind::StreamInvalidated | cpal::ErrorKind::PermissionDenied) {
-                    let _ = failed.send(Err(format!("Microphone: {e}")));
+                    let _ = failed.send(Err(fill(t("Microphone: {}"), &[&e])));
                 }
             },
             None,
@@ -76,7 +77,7 @@ fn open(name: &str, heard: Sender<Result<Vec<f32>, String>>) -> Result<(Option<c
         SampleFormat::I16 => build::<i16>(&device, config, heard),
         SampleFormat::I32 => build::<i32>(&device, config, heard),
         SampleFormat::U8 => build::<u8>(&device, config, heard),
-        other => return Err(format!("The microphone uses an unknown format ({other})")),
+        other => return Err(fill(t("The microphone uses an unknown format ({})"), &[&other])),
     }
     .map_err(bad)?;
     stream.play().map_err(bad)?;
@@ -124,7 +125,7 @@ pub fn record(name: &str, end: &Receiver<End>, out: &Sender<Vec<f32>>, file: Opt
         let _ = w.finish();
     }
     if samples == 0 && start.elapsed() > Duration::from_secs(1) {
-        return Err("The microphone gives no sound. Is the app allowed to use it?".into());
+        return Err(t("The microphone gives no sound. Is the app allowed to use it?").into());
     }
     Ok((done == Some(true)).then(|| focus.unwrap_or_else(os::focus)))
 }

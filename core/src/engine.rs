@@ -1,6 +1,7 @@
 //! Speech to text with TinyASR: picks the language, writes along while the user speaks.
 
 use crate::store::Word;
+use crate::tr::{fill, t};
 use crate::{packs, text};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -60,7 +61,7 @@ impl Engine {
         // phones: only about half of the 8 cores are fast, and the slow ones hold the others back
         let most = if cfg!(target_os = "android") { 4 } else { 8 };
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(most);
-        let read = |f: &str| std::fs::read(packs::folder(dir).join(f)).map_err(|_| "Choose a language first".to_string());
+        let read = |f: &str| std::fs::read(packs::folder(dir).join(f)).map_err(|_| t("Choose a language first").to_string());
         let mut lid = lid::Model::from_bytes(&read(packs::LID)?)?;
         lid.set_vad(&read(packs::VAD)?)?;
         lid.set_threads(threads);
@@ -68,7 +69,7 @@ impl Engine {
     }
 
     fn load<'m>(models: &'m mut HashMap<&'static str, Models>, dir: &Path, threads: usize, lang: &str) -> Result<&'m Models, String> {
-        let pack = packs::recognizer(dir, lang).ok_or_else(|| format!("The language \"{lang}\" is not downloaded"))?;
+        let pack = packs::recognizer(dir, lang).ok_or_else(|| fill(t("The language “{}” is not downloaded"), &[&lang]))?;
         if !models.contains_key(pack.file) {
             let folder = packs::folder(dir);
             let mut m = Models::load_file(folder.join(pack.file), folder.join(packs::VAD))?;
@@ -80,13 +81,13 @@ impl Engine {
 
     /// Loads what `req` will most likely need.
     pub fn warm_up(&mut self, req: &Request) -> Result<(), String> {
-        let lang = if req.langs.contains(&req.fallback) { &req.fallback } else { req.langs.first().ok_or("Choose a language first")? };
+        let lang = if req.langs.contains(&req.fallback) { &req.fallback } else { req.langs.first().ok_or(t("Choose a language first"))? };
         Self::load(&mut self.models, &self.dir, self.threads, lang).map(|_| ())
     }
 
     fn language(&self, pcm: &[f32], req: &Request) -> Result<(String, bool), String> {
         match &req.langs[..] {
-            [] => Err("Choose a language first".into()),
+            [] => Err(t("Choose a language first").into()),
             [one] => Ok((one.clone(), true)),
             [first, ..] => Ok(detect(&self.lid, pcm, &req.langs).unwrap_or_else(|| (if req.langs.contains(&req.fallback) { &req.fallback } else { first }.clone(), false))),
         }

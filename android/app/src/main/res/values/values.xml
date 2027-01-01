@@ -1,10 +1,13 @@
 <resources>
-    <string name="app">sözle</string>
+    <string name="app" translatable="false">sözle</string>
+    <!-- which of the languages this file is: the core says its texts in the same one -->
+    <string name="code" translatable="false">en</string>
     <string name="speak">Speak</string>
     <string name="stop">Stop</string>
     <string name="listening">Listening</string>
     <string name="writing">Writing…</string>
     <string name="cancelled">Cancelled. Nothing was kept</string>
+    <string name="cancel">Cancel</string>
     <string name="more">More</string>
     <string name="choose_language">Choose a language</string>
     <string name="ready">Ready</string>
@@ -53,9 +56,9 @@
     <string name="remove_ask">Delete this word?</string>
     <string name="add_word">Add a word</string>
     <string name="word">Write this</string>
-    <string name="word_hint">sözle</string>
+    <string name="word_hint" translatable="false">sözle</string>
     <string name="heard">When you hear (optional)</string>
-    <string name="heard_hint">sozle, sersle</string>
+    <string name="heard_hint" translatable="false">sozle, sersle</string>
     <string name="word_how">A word alone is a hint how to spell it. With what is heard, it replaces that.</string>
     <string name="instead_of">when you hear %s</string>
     <string name="edit">Edit</string>
@@ -77,6 +80,8 @@
     <string name="last">Last %d</string>
     <string name="none">None</string>
     <string name="add">Add</string>
+    <string name="app_language">App language</string>
+    <string name="system">System</string>
     <bool name="light">true</bool>
     <color name="accent">#0B7A75</color>
     <color name="hint">#566A69</color>

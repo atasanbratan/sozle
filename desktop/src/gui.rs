@@ -3,6 +3,7 @@
 use crate::raster::Canvas;
 use crate::{Event, logo, os};
 use egui::{Color32, Context, FontData, FontDefinitions, FontFamily, Ui, ViewportId};
+use sozle_core::tr::{self, fill, t};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use winit::event::WindowEvent;
@@ -132,7 +133,7 @@ impl Gui {
 fn fonts(langs: &[String]) -> Result<FontDefinitions, String> {
     let mut f = FontDefinitions::empty();
     let (regular, bold) = (FontFamily::Proportional, FontFamily::Name("bold".into()));
-    let (text, strong, more) = os::fonts(langs);
+    let (text, strong, more) = os::fonts(&[langs, &[tr::code().into()]].concat());
     let mut add = |path: &str, families: &[&FontFamily]| {
         let Ok(bytes) = std::fs::read(path) else { return false };
         f.font_data.insert(path.into(), Arc::new(FontData::from_owned(bytes)));
@@ -144,7 +145,7 @@ fn fonts(langs: &[String]) -> Result<FontDefinitions, String> {
     let has_bold = add(&strong, &[&bold]);
     let families = [&regular, &FontFamily::Monospace, &bold];
     if !add(&text, &families[..if has_bold { 2 } else { 3 }]) {
-        return Err(format!("No font found: {text:?}"));
+        return Err(fill(t("No font found: {}"), &[&text]));
     }
     for path in more {
         add(&path, &[&regular, &bold]);

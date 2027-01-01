@@ -1,6 +1,7 @@
 //! What sözle keeps on disk: settings, words, history and recordings. Nothing is cached, so the app and the command
 //! line can both change it.
 
+use crate::tr::{fill, t};
 use crate::{packs, wav};
 use nanoserde::{DeJson, SerJson};
 use std::fs::File;
@@ -44,6 +45,8 @@ pub struct Settings {
     #[nserde(default_with = "yes")]
     pub sounds: bool,
     pub theme: Theme,
+    /// The language of the app itself, one of [`crate::tr::LANGUAGES`]; empty: the system's.
+    pub app_lang: String,
     /// Days to keep the history; 0: for ever.
     pub keep_days: u32,
     /// How many of the last recordings to keep.
@@ -72,6 +75,7 @@ impl Default for Settings {
             live: yes(),
             sounds: yes(),
             theme: Theme::System,
+            app_lang: String::new(),
             keep_days: 0,
             recordings: ten(),
         }
@@ -125,7 +129,7 @@ fn make_private(_path: &Path, _mode: u32) {
 /// Gone is good, whoever did it.
 fn remove(path: &Path) -> Result<(), String> {
     match std::fs::remove_file(path) {
-        Err(e) if e.kind() != ErrorKind::NotFound => Err(format!("Could not delete {}: {e}", path.display())),
+        Err(e) if e.kind() != ErrorKind::NotFound => Err(fill(t("Could not delete {}: {}"), &[&path.display(), &e])),
         _ => Ok(()),
     }
 }
@@ -135,7 +139,7 @@ fn read(path: &Path) -> Result<Option<Vec<u8>>, String> {
     match std::fs::read(path) {
         Ok(b) => Ok(Some(b)),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("Could not read {}: {e}", path.display())),
+        Err(e) => Err(fill(t("Could not read {}: {}"), &[&path.display(), &e])),
     }
 }
 
@@ -154,7 +158,7 @@ impl Store {
             b.recursive(true);
             #[cfg(unix)]
             std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
-            b.create(&d).map_err(|e| format!("Cannot use {}: {e}", d.display()))?;
+            b.create(&d).map_err(|e| fill(t("Cannot use {}: {}"), &[&d.display(), &e]))?;
         }
         make_private(&s.recordings(), 0o700);
         for f in ["history.jsonl", "history.broken", "words.json", "settings.json", "last-language", "port"] {
@@ -171,7 +175,7 @@ impl Store {
     fn locked<T>(&self, f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
         static TURN: Mutex<()> = Mutex::new(());
         let _turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
-        let file = create_private(&self.dir.join("store.lock")).map_err(|e| format!("Cannot use {}: {e}", self.dir.display()))?;
+        let file = create_private(&self.dir.join("store.lock")).map_err(|e| fill(t("Cannot use {}: {}"), &[&self.dir.display(), &e]))?;
         match file.lock() {
             Err(e) if e.kind() != ErrorKind::Unsupported => Err(e.to_string()), // Android: one process, the mutex is enough
             _ => f(),
@@ -184,7 +188,7 @@ impl Store {
         let value = std::str::from_utf8(&bytes).ok().and_then(|t| T::deserialize_json(t).ok());
         if value.is_none() {
             // not overwritten: it may be repairable
-            std::fs::rename(&path, path.with_extension("broken")).map_err(|e| format!("{file} is damaged: {e}"))?;
+            std::fs::rename(&path, path.with_extension("broken")).map_err(|e| fill(t("{} is damaged: {}"), &[&file, &e]))?;
         }
         Ok(value)
     }
@@ -199,7 +203,7 @@ impl Store {
             drop(f);
             std::fs::rename(&part, &path)
         };
-        write().map_err(|e| format!("Could not save {file}: {e}"))
+        write().map_err(|e| fill(t("Could not save {}: {}"), &[&file, &e]))
     }
 
     pub fn settings(&self) -> Settings {
@@ -250,7 +254,7 @@ impl Store {
     pub fn set_word(&self, old: Option<&str>, text: &str, heard: &[String]) -> Result<(), String> {
         let text = text.trim();
         if text.is_empty() {
-            return Err("The word is empty".into());
+            return Err(t("The word is empty").into());
         }
         self.edit_words(|words| {
             if let Some(old) = old {
@@ -301,7 +305,7 @@ impl Store {
         if !damaged.is_empty() {
             let path = self.dir.join("history.broken");
             let all = [read(&path)?.unwrap_or_default(), damaged].concat();
-            create_private(&path).and_then(|mut f| f.write_all(&all)).map_err(|e| format!("The history is damaged: {e}"))?;
+            create_private(&path).and_then(|mut f| f.write_all(&all)).map_err(|e| fill(t("The history is damaged: {}"), &[&e]))?;
         }
         Ok(h)
     }
@@ -360,7 +364,7 @@ impl Store {
             let path = self.recording(id);
             wav::Writer::new(&path).and_then(|mut w| w.push(pcm).and_then(|()| w.finish())).map(|()| true).map_err(|e| {
                 let _ = remove(&path); // half of it is no use
-                format!("Could not save the recording: {e}")
+                fill(t("Could not save the recording: {}"), &[&e])
             })
         })
     }
@@ -399,7 +403,7 @@ impl Store {
 
     /// Oldest first.
     fn saved_recordings(&self) -> Result<Vec<u64>, String> {
-        let files = std::fs::read_dir(self.recordings()).map_err(|e| format!("Could not read the recordings: {e}"))?;
+        let files = std::fs::read_dir(self.recordings()).map_err(|e| fill(t("Could not read the recordings: {}"), &[&e]))?;
         let mut ids: Vec<u64> = files.flatten().filter_map(|f| f.file_name().to_str()?.strip_suffix(".wav")?.parse().ok()).collect();
         ids.sort_unstable();
         Ok(ids)

@@ -1,6 +1,7 @@
 package org.sozle
 
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Handler
 import android.os.Looper
 import org.json.JSONArray
@@ -8,6 +9,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 import kotlin.concurrent.thread
 
 /** The part that all sözle apps share, in android/engine: settings, words, history and recognition. */
@@ -21,12 +23,21 @@ object Core {
     @JvmStatic external fun write(pcm: FloatArray, id: Long): String
 
     @Synchronized fun open(c: Context) {
+        ask("speak", arrayOf(speaking(c.applicationContext).getString(R.string.code)))
         if (!opened) ask("open", arrayOf(c.filesDir.path))
         opened = true
     }
 
     fun get(what: String, vararg args: String) = ask(what, arrayOf(*args))
     fun list(what: String) = JSONArray(get(what)).let { a -> List(a.length()) { a.get(it) } }
+}
+
+/** [c] in the language chosen for the app; the system's if none is chosen. */
+fun speaking(c: Context): Context {
+    val code = prefs(c).getString("language", "")!!
+    val it = if (code.isEmpty()) c else c.createConfigurationContext(Configuration().apply { setLocale(Locale.forLanguageTag(code)) })
+    Locale.setDefault(it.resources.configuration.locales[0]) // the one that dates are written in
+    return it
 }
 
 val main = Handler(Looper.getMainLooper())

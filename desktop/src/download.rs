@@ -3,6 +3,7 @@
 use crate::{Event, os};
 use sozle_core::Store;
 use sozle_core::packs::Pack;
+use sozle_core::tr::t;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -40,7 +41,7 @@ fn fetch(store: &Store, p: Pack, done: u64, send: &impl Fn(Event)) -> Result<(),
             return Ok(());
         }
         if here() <= before {
-            return Err("The download stopped. Is the internet connected?".into());
+            return Err(t("The download stopped. Is the internet connected?").into());
         }
     }
 }
@@ -51,7 +52,7 @@ fn run(store: &Store, p: Pack, done: u64, here: &impl Fn() -> u64, send: &impl F
     let quiet = |c: &mut Command| os::no_window(c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())).spawn();
     let mut child: Child = quiet(Command::new("curl").args(["-fsSL", "-C", "-", "--connect-timeout", "20", "--speed-time", "30", "--proto", "=https", "--proto-redir", "=https", "-o"]).arg(&to).arg(p.url()))
         .or_else(|_| quiet(Command::new("wget").args(["-qc", "-t1", "-T30", "-O"]).arg(&to).arg(p.url())))
-        .map_err(|_| "Could not download: please install curl")?;
+        .map_err(|_| t("Could not download: please install curl"))?;
     loop {
         if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
             return Ok(status.success());

@@ -5,6 +5,7 @@ pub mod packs;
 mod service;
 pub mod store;
 pub mod text;
+pub mod tr;
 pub mod wav;
 
 pub use engine::{Engine, RATE, Request, Transcript};

@@ -56,18 +56,22 @@ class Bubble : AccessibilityService(), Dictation.Ui {
 
     override fun onServiceConnected() {
         wm = getSystemService(WindowManager::class.java)
-        root = View.inflate(ContextThemeWrapper(this, R.style.App), R.layout.bubble, null)
+        lift = prefs(this).getInt("bubble_lift", dp(72))
+        build()
+        update()
+    }
+
+    private fun build() {
+        root = View.inflate(ContextThemeWrapper(speaking(this), R.style.App), R.layout.bubble, null)
         label = root.findViewById(R.id.label)
         cancel = root.findViewById(R.id.cancel)
         wave = root.findViewById(R.id.wave)
         go = root.findViewById(R.id.go)
         spinner = root.findViewById(R.id.spinner)
-        dictation = Dictation(this, this)
-        lift = prefs(this).getInt("bubble_lift", dp(72))
+        dictation = Dictation(root.context, this)
         cancel.setOnClickListener { dictation.cancel() }
         go.setOnClickListener { if (dictation.busy) dictation.stop() else start() }
         go.setOnTouchListener(Touch())
-        update()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) = update()
@@ -97,6 +101,8 @@ class Bubble : AccessibilityService(), Dictation.Ui {
         val show = dictation.busy || label.visibility == View.VISIBLE || keyboard != null && focusedField() != null
         val y = keyboardHeight + lift
         if (show && !shown) {
+            // this service outlives a change of the language
+            if (root.context.getString(R.string.code) != speaking(this).getString(R.string.code)) build()
             place.y = y
             wm.addView(root, place)
             dictation.warmUp()
@@ -141,7 +147,7 @@ class Bubble : AccessibilityService(), Dictation.Ui {
         root.keepScreenOn = false
         val message = problem ?: if (text.isEmpty() || type(text)) null else {
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(getString(R.string.app), text))
-            getString(R.string.copied)
+            root.context.getString(R.string.copied)
         }
         target = null
         label.text = message
@@ -158,7 +164,7 @@ class Bubble : AccessibilityService(), Dictation.Ui {
         spinner.visibility = View.GONE
         go.isEnabled = true
         go.setImageResource(icon)
-        go.contentDescription = getString(description)
+        go.contentDescription = root.context.getString(description)
         go.backgroundTintList = getColorStateList(if (strong) R.color.bubble_strong else R.color.bubble)
         go.imageTintList = getColorStateList(if (strong) R.color.bubble else R.color.bubble_ink)
     }

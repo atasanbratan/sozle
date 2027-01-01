@@ -1,0 +1,919 @@
+No speech heard
+Речь не распознана
+Ses eşidilmedi
+
+You went to another window
+Вы перешли в другое окно
+Siz başga penjirä geçdiňiz
+
+You went to another window. The text is in the history
+Вы перешли в другое окно. Текст сохранён в истории
+Siz başga penjirä geçdiňiz. Tekst taryhda
+
+Written again
+Записано заново
+Täzeden ýazyldy
+
+Choose a language first
+Сначала выберите язык
+Ilki dil saýlaň
+
+The recording stopped
+Запись прервалась
+Ýazgy kesildi
+
+{}. The recording is in the history, to try again
+{}. Запись сохранена в истории, можно попробовать ещё раз
+{}. Ýazgy taryhda, gaýtadan synap bilersiňiz
+
+The download stopped. Is the internet connected?
+Загрузка прервалась. Есть ли подключение к интернету?
+Ýükleme kesildi. Internet birikdirilenmi?
+
+Could not download: please install curl
+Не удалось загрузить: установите curl
+Ýükläp bolmady: curl programmasyny guruň
+
+No font found: {}
+Не найден шрифт: {}
+Şrift tapylmady: {}
+
+This desktop does not allow shortcuts
+Эта среда рабочего стола не разрешает сочетания клавиш
+Bu iş stoly çalt düwmelere rugsat bermeýär
+
+{} cannot be a shortcut
+{} не может быть сочетанием клавиш
+{} çalt düwme bolup bilmez
+
+{} is used by another app. Choose another shortcut in Settings
+{} занято другим приложением. Выберите другую клавишу в настройках
+{} düwmesini başga programma ulanýar. Sazlamalarda başga düwme saýlaň
+
+Release or tap {} to finish. Esc cancels
+Отпустите или нажмите {}, чтобы закончить. Esc — отмена
+Gutarmak üçin {} düwmesini goýberiň ýa-da basyň. Esc ýatyrýar
+
+Release {} to finish. Esc cancels
+Отпустите {}, чтобы закончить. Esc — отмена
+Gutarmak üçin {} düwmesini goýberiň. Esc ýatyrýar
+
+Tap {} to finish. Esc cancels
+Нажмите {}, чтобы закончить. Esc — отмена
+Gutarmak üçin {} düwmesini basyň. Esc ýatyrýar
+
+Cancelled. Nothing was kept
+Отменено. Ничего не сохранено
+Ýatyryldy. Hiç zat saklanmady
+
+Open sözle
+Открыть sözle
+sözle aç
+
+Quit
+Выход
+Çyk
+
+Listening
+Слушаю
+Diňleýär
+
+Writing…
+Записываю…
+Ýazýar…
+
+No microphone found
+Микрофон не найден
+Mikrofon tapylmady
+
+Microphone not connected: {}
+Микрофон не подключён: {}
+Mikrofon birikdirilmedik: {}
+
+Microphone: {}
+Микрофон: {}
+Mikrofon: {}
+
+The microphone uses an unknown format ({})
+Микрофон использует неизвестный формат ({})
+Mikrofon näbelli format ulanýar ({})
+
+The microphone gives no sound. Is the app allowed to use it?
+Микрофон не даёт звука. Разрешён ли приложению доступ к нему?
+Mikrofondan ses gelenok. Programma ony ulanmaga rugsat berlenmi?
+
+Wayland does not let apps type
+Wayland не разрешает приложениям печатать
+Wayland programmalara ýazmaga rugsat bermeýär
+
+Could not type: {}
+Не удалось напечатать: {}
+Ýazyp bolmady: {}
+
+Ctrl, Shift, Alt or Super is held down
+Нажата клавиша Ctrl, Shift, Alt или Super
+Ctrl, Shift, Alt ýa-da Super düwmesi basylgy
+
+No Shift key
+Нет клавиши Shift
+Shift düwmesi ýok
+
+No Insert key
+Нет клавиши Insert
+Insert düwmesi ýok
+
+Wayland gives shortcuts only to the desktop itself: in its keyboard settings, add a shortcut that runs “sozle toggle”. To let sözle type by itself, install wtype.
+Wayland даёт сочетания клавиш только самой среде рабочего стола: добавьте в её настройках клавиатуры сочетание, которое запускает “sozle toggle”. Чтобы sözle печатал сам, установите wtype.
+Wayland çalt düwmeleri diňe iş stolunyň özüne berýär: onuň klawiatura sazlamalarynda “sozle toggle” buýrugyny işledýän çalt düwme goşuň. sözle özi ýazar ýaly wtype programmasyny guruň.
+
+Allow sözle in Accessibility settings
+Разрешите sözle в настройках универсального доступа
+Accessibility sazlamalarynda sözle programmasyna rugsat beriň
+
+Cmd, Ctrl, Option or Shift is held down
+Нажата клавиша Cmd, Ctrl, Option или Shift
+Cmd, Ctrl, Option ýa-da Shift düwmesi basylgy
+
+macOS blocked typing here
+macOS не разрешила печатать здесь
+macOS bu ýerde ýazmaga rugsat bermedi
+
+To type into other apps, allow sözle in System Settings, Privacy & Security, Accessibility.
+Чтобы печатать в других приложениях, разрешите sözle в Системных настройках: Конфиденциальность и безопасность, Универсальный доступ.
+Başga programmalarda ýazmak üçin sözle programmasyna rugsat beriň: System Settings, Privacy & Security, Accessibility.
+
+Clipboard: {}
+Буфер обмена: {}
+Alyş-çalyş buferi: {}
+
+{}. Text copied, press {} to paste
+{}. Текст скопирован, нажмите {}, чтобы вставить
+{}. Tekst göçürildi, goýmak üçin {} basyň
+
+{}. The text is in the history
+{}. Текст сохранён в истории
+{}. Tekst taryhda
+
+Could not change {}: {}
+Не удалось изменить {}: {}
+{} üýtgedip bolmady: {}
+
+Could not change the start of Windows: {}
+Не удалось изменить автозапуск Windows: {}
+Windows bilen işe başlamagy üýtgedip bolmady: {}
+
+This app runs as administrator
+Это приложение запущено от имени администратора
+Bu programma administrator hökmünde işleýär
+
+Ctrl, Shift, Alt or Win is held down
+Нажата клавиша Ctrl, Shift, Alt или Win
+Ctrl, Shift, Alt ýa-da Win düwmesi basylgy
+
+Windows blocked typing here
+Windows не разрешила печатать здесь
+Windows bu ýerde ýazmaga rugsat bermedi
+
+History
+История
+Taryh
+
+Words
+Слова
+Sözler
+
+Languages
+Языки
+Diller
+
+Settings
+Настройки
+Sazlamalar
+
+Downloading, {} of {}
+Загрузка: {} из {}
+Ýüklenýär: {} / {}
+
+Downloading, {} of {}. You can close this window.
+Загрузка: {} из {}. Это окно можно закрыть.
+Ýüklenýär: {} / {}. Bu penjiräni ýapyp bilersiňiz.
+
+Click into any text field, hold {} and speak. Or tap it to start and stop. Esc cancels.
+Щёлкните в любое текстовое поле, удерживайте {} и говорите. Или нажмите один раз, чтобы начать, и ещё раз, чтобы закончить. Esc — отмена.
+Islendik tekst meýdançasyna basyň, {} düwmesini basyp saklaň we gürläň. Ýa-da başlamak we gutarmak üçin bir gezek basyň. Esc ýatyrýar.
+
+Click into any text field, hold {} and speak. Esc cancels.
+Щёлкните в любое текстовое поле, удерживайте {} и говорите. Esc — отмена.
+Islendik tekst meýdançasyna basyň, {} düwmesini basyp saklaň we gürläň. Esc ýatyrýar.
+
+Click into any text field, tap {} to start, and again to stop. Esc cancels.
+Щёлкните в любое текстовое поле, нажмите {}, чтобы начать, и ещё раз, чтобы закончить. Esc — отмена.
+Islendik tekst meýdançasyna basyň, başlamak üçin {} düwmesini, gutarmak üçin ýene bir gezek basyň. Esc ýatyrýar.
+
+Clear search
+Очистить поиск
+Gözlegi arassala
+
+Search
+Поиск
+Gözleg
+
+Your language is being downloaded.
+Ваш язык загружается.
+Diliňiz ýüklenýär.
+
+Choose a language first, then you can speak.
+Сначала выберите язык, затем можно говорить.
+Ilki dil saýlaň, soň gürläp bilersiňiz.
+
+Show
+Показать
+Görkez
+
+Choose a language
+Выбрать язык
+Dil saýla
+
+Try it here: click, and speak a sentence
+Попробуйте здесь: щёлкните и скажите предложение
+Şu ýerde synap görüň: basyň we bir sözlem aýdyň
+
+Change
+Изменить
+Üýtget
+
+What you say is typed where you write
+Сказанное печатается там, где вы пишете
+Aýdanyňyz ýazýan ýeriňize ýazylýar
+
+Not written yet. The recording is kept.
+Ещё не записано текстом. Запись голоса сохранена.
+Entek teksti ýok. Ses ýazgysy saklandy.
+
+Keep
+Оставить
+Galsyn
+
+Delete
+Удалить
+Poz
+
+Delete the text and its recording?
+Удалить текст и его запись?
+Tekst we onuň ýazgysy pozulsynmy?
+
+Delete this text?
+Удалить этот текст?
+Bu tekst pozulsynmy?
+
+More
+Ещё
+Ýene
+
+Write again
+Записать заново
+Täzeden ýaz
+
+Delete…
+Удалить…
+Poz…
+
+Try again
+Повторить
+Gaýtala
+
+Copied
+Скопировано
+Göçürildi
+
+Copy
+Копировать
+Göçür
+
+Show more
+Показать ещё
+Ýene görkez
+
+Nothing found
+Ничего не найдено
+Hiç zat tapylmady
+
+Delete all texts and recordings?
+Удалить все тексты и записи?
+Ähli tekstler we ýazgylar pozulsynmy?
+
+Delete all
+Удалить всё
+Hemmesini poz
+
+Delete all…
+Удалить всё…
+Hemmesini poz…
+
+Names and words that should be written your way. A word alone is a hint how to spell it; with what is heard, it replaces that.
+Имена и слова, которые нужно писать по-вашему. Слово само по себе — подсказка, как его писать; если указать, что слышится, оно заменит услышанное.
+Siziň isleýşiňiz ýaly ýazylmaly atlar we sözler. Sözüň özi nähili ýazylýandygyny görkezýär; eşidilýän görnüşini hem ýazsaňyz, şonuň ýerine goýulýar.
+
+Write this
+Писать так
+Şeýle ýaz
+
+When you hear (optional)
+Слышится (необязательно)
+Şeýle eşidilende (hökman däl)
+
+Save
+Сохранить
+Sakla
+
+Add
+Добавить
+Goş
+
+Cancel
+Отмена
+Ýatyr
+
+“{}” is written “{}” now. This changes it.
+Сейчас «{}» пишется как «{}». Это изменится.
+Häzir “{}” sözi “{}” diýip ýazylýar. Bu üýtgär.
+
+Write the word as it should look
+Напишите слово так, как оно должно выглядеть
+Sözi nähili ýazylmaly bolsa, şeýle ýazyň
+
+when you hear {}
+когда слышится {}
+şeýle eşidilende: {}
+
+Remove
+Удалить
+Aýyr
+
+Edit
+Изменить
+Düzet
+
+Which languages do you speak? They are downloaded once, then everything works without internet.
+На каких языках вы говорите? Они загружаются один раз, потом всё работает без интернета.
+Haýsy dillerde gürleýärsiňiz? Olar bir gezek ýüklenýär, soň hemme zat internetsiz işleýär.
+
+Ready: sözle hears by itself which of these you speak. Turning one off also removes its files.
+Готово: sözle сам слышит, на каком из них вы говорите. Если язык выключить, его файлы удалятся.
+Taýýar: bularyň haýsynda gürleýändigiňizi sözle özi eşidýär. Dili öçürseňiz, onuň faýllary hem pozulýar.
+
+Try it
+Попробовать
+Synap gör
+
+{} still to download.
+Осталось загрузить {}.
+Ýene {} ýüklemeli.
+
+No language found
+Язык не найден
+Dil tapylmady
+
+downloading
+загружается
+ýüklenýär
+
+not downloaded
+не загружен
+ýüklenmedik
+
+Dictation
+Диктовка
+Diktowka
+
+Shortcut
+Клавиша
+Çalt düwme
+
+Works in every app
+Работает в любом приложении
+Ähli programmalarda işleýär
+
+Press the new keys…
+Нажмите новые клавиши…
+Täze düwmeleri basyň…
+
+How it listens
+Как слушать
+Nähili diňlemeli
+
+Hold or tap
+Оба способа
+Ikisi-de
+
+Hold
+Удерживать
+Basyp sakla
+
+Tap
+Нажимать
+Bir gezek bas
+
+Microphone
+Микрофон
+Mikrofon
+
+System default
+Системный
+Ulgamyňky
+
+Show words while I speak
+Показывать слова, пока я говорю
+Gürleýän wagtym sözleri görkez
+
+Off: a little less work for the computer
+Если выключить, компьютеру чуть легче
+Öçürilse, kompýutere biraz ýeňil bolýar
+
+Sounds
+Звуки
+Sesler
+
+Two soft notes when it starts and stops
+Две тихие ноты в начале и в конце
+Başlanda we gutaranda iki sany ýuwaş ses
+
+Start with the computer
+Запускать вместе с компьютером
+Kompýuter bilen bile açylsyn
+
+Privacy
+Конфиденциальность
+Gizlinlik
+
+Keep the history
+Хранить историю
+Taryhy sakla
+
+Older texts and their recordings are deleted
+Более старые тексты и их записи удаляются
+Köneräk tekstler we ýazgylary pozulýar
+
+Always
+Всегда
+Hemişe
+
+30 days
+30 дней
+30 gün
+
+7 days
+7 дней
+7 gün
+
+Keep recordings
+Хранить записи
+Ýazgylary sakla
+
+To write one again if it went wrong
+Чтобы записать заново, если что-то не так
+Ýalňyş bolsa, täzeden ýazmak üçin
+
+Last 10
+Последние 10
+Soňky 10
+
+Last 50
+Последние 50
+Soňky 50
+
+None
+Нет
+Ýok
+
+Appearance
+Оформление
+Görnüş
+
+App language
+Язык приложения
+Programmanyň dili
+
+Look
+Тема
+Tema
+
+System
+Как в системе
+Ulgamdaky ýaly
+
+Light
+Светлая
+Açyk
+
+Dark
+Тёмная
+Garaňky
+
+sözle {}. Speech recognition by TinyASR (Telegram), on this computer only.
+sözle {}. Распознавание речи: TinyASR (Telegram), только на этом компьютере.
+sözle {}. Sesi tanaýan: TinyASR (Telegram), diňe şu kompýuterde.
+
+Only on this computer.
+Только на этом компьютере.
+Diňe şu kompýuterde.
+
+Texts stay until you delete them.
+Тексты хранятся до удаления.
+Tekstler siz pozýançaňyz saklanýar.
+
+Texts stay for {} days.
+Тексты хранятся {} дн.
+Tekstler {} gün saklanýar.
+
+Recordings are not kept.
+Записи не хранятся.
+Ýazgylar saklanmaýar.
+
+The last {} recordings are kept too.
+Последние {} записей тоже хранятся.
+Soňky {} ýazgy hem saklanýar.
+
+{} MB
+{} МБ
+{} MB
+
+Now
+Сейчас
+Ýaňy
+
+1 minute ago
+1 мин назад
+1 minut öň
+
+{} minutes ago
+{} мин назад
+{} minut öň
+
+1 hour ago
+1 ч назад
+1 sagat öň
+
+{} hours ago
+{} ч назад
+{} sagat öň
+
+1 day ago
+1 день назад
+1 gün öň
+
+{} days ago
+{} дн. назад
+{} gün öň
+
+The language “{}” is not downloaded
+Язык «{}» не загружен
+“{}” dili ýüklenmedik
+
+Download not found: {}
+Загруженный файл не найден: {}
+Ýüklenen faýl tapylmady: {}
+
+The download is damaged. Please try again
+Загруженный файл повреждён. Попробуйте ещё раз
+Ýüklenen faýl zaýalanypdyr. Gaýtadan synap görüň
+
+The download cannot be unpacked
+Не удалось распаковать загруженный файл
+Ýüklenen faýly açyp bolmady
+
+Could not save the language: {}
+Не удалось сохранить язык: {}
+Dili saklap bolmady: {}
+
+It was deleted meanwhile
+За это время запись удалили
+Ol şol aralykda pozuldy
+
+Could not delete {}: {}
+Не удалось удалить {}: {}
+{} pozup bolmady: {}
+
+Could not read {}: {}
+Не удалось прочитать {}: {}
+{} okap bolmady: {}
+
+Cannot use {}: {}
+Нет доступа к {}: {}
+{} ulanyp bolmady: {}
+
+{} is damaged: {}
+Файл {} повреждён: {}
+{} zaýalanypdyr: {}
+
+Could not save {}: {}
+Не удалось сохранить {}: {}
+{} saklap bolmady: {}
+
+The word is empty
+Слово пустое
+Söz boş
+
+The history is damaged: {}
+История повреждена: {}
+Taryh zaýalanypdyr: {}
+
+Could not save the recording: {}
+Не удалось сохранить запись: {}
+Ýazgyny saklap bolmady: {}
+
+Could not read the recordings: {}
+Не удалось прочитать записи: {}
+Ýazgylary okap bolmady: {}
+
+Afrikaans
+Африкаанс
+Afrikaans
+
+Albanian
+Албанский
+Alban
+
+Amharic
+Амхарский
+Amhar
+
+Arabic
+Арабский
+Arap
+
+Armenian
+Армянский
+Ermeni
+
+Assamese
+Ассамский
+Assam
+
+Azerbaijani
+Азербайджанский
+Azerbaýjan
+
+Bashkir
+Башкирский
+Başgyrt
+
+Belarusian
+Белорусский
+Belarus
+
+Bengali
+Бенгальский
+Bengal
+
+Bosnian
+Боснийский
+Bosniýa
+
+Bulgarian
+Болгарский
+Bolgar
+
+Burmese
+Бирманский
+Birma
+
+Cantonese
+Кантонский
+Kanton
+
+Chinese
+Китайский
+Hytaý
+
+Croatian
+Хорватский
+Horwat
+
+Czech
+Чешский
+Çeh
+
+Danish
+Датский
+Daniýa
+
+Dutch
+Нидерландский
+Niderland
+
+English
+Английский
+Iňlis
+
+Estonian
+Эстонский
+Eston
+
+Finnish
+Финский
+Fin
+
+French
+Французский
+Fransuz
+
+Georgian
+Грузинский
+Gruzin
+
+German
+Немецкий
+Nemes
+
+Greek
+Греческий
+Grek
+
+Gujarati
+Гуджарати
+Gujarati
+
+Hebrew
+Иврит
+Ýewreý
+
+Hindi
+Хинди
+Hindi
+
+Hungarian
+Венгерский
+Wenger
+
+Icelandic
+Исландский
+Island
+
+Indonesian
+Индонезийский
+Indoneziýa
+
+Italian
+Итальянский
+Italýan
+
+Japanese
+Японский
+Ýapon
+
+Kannada
+Каннада
+Kannada
+
+Kazakh
+Казахский
+Gazak
+
+Khmer
+Кхмерский
+Khmer
+
+Korean
+Корейский
+Koreý
+
+Kurdish
+Курдский
+Kürt
+
+Kyrgyz
+Киргизский
+Gyrgyz
+
+Lao
+Лаосский
+Laos
+
+Latvian
+Латышский
+Latyş
+
+Lithuanian
+Литовский
+Litwa
+
+Macedonian
+Македонский
+Makedon
+
+Malay
+Малайский
+Malaý
+
+Malayalam
+Малаялам
+Malaýalam
+
+Marathi
+Маратхи
+Marathi
+
+Mongolian
+Монгольский
+Mongol
+
+Norwegian
+Норвежский
+Norweg
+
+Odia
+Ория
+Oriýa
+
+Persian
+Персидский
+Pars
+
+Polish
+Польский
+Polýak
+
+Portuguese
+Португальский
+Portugal
+
+Punjabi
+Панджаби
+Penjabi
+
+Romanian
+Румынский
+Rumyn
+
+Russian
+Русский
+Rus
+
+Serbian
+Сербский
+Serb
+
+Sinhala
+Сингальский
+Singal
+
+Slovak
+Словацкий
+Slowak
+
+Slovenian
+Словенский
+Slowen
+
+Spanish
+Испанский
+Ispan
+
+Swedish
+Шведский
+Şwed
+
+Tajik
+Таджикский
+Täjik
+
+Tamil
+Тамильский
+Tamil
+
+Tatar
+Татарский
+Tatar
+
+Telugu
+Телугу
+Telugu
+
+Thai
+Тайский
+Taý
+
+Turkish
+Турецкий
+Türk
+
+Turkmen
+Туркменский
+Türkmen
+
+Ukrainian
+Украинский
+Ukrain
+
+Urdu
+Урду
+Urdu
+
+Uzbek
+Узбекский
+Özbek
+
+Vietnamese
+Вьетнамский
+Wýetnam

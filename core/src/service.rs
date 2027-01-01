@@ -1,6 +1,7 @@
 //! What every platform does in the same way.
 
 use crate::packs::{self, LID, Pack, VAD};
+use crate::tr::t;
 use crate::{Engine, Entry, Store};
 
 pub struct Written {
@@ -49,6 +50,6 @@ impl Store {
         let w = self.read_recording(id).and_then(|pcm| self.write(engine, &pcm, id));
         self.end(id);
         let w = w?;
-        if w.text.is_empty() || w.kept? { Ok(w.text) } else { Err("It was deleted meanwhile".into()) }
+        if w.text.is_empty() || w.kept? { Ok(w.text) } else { Err(t("It was deleted meanwhile").into()) }
     }
 }

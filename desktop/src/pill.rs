@@ -4,6 +4,7 @@ use crate::gui::Gui;
 use crate::look::{bold, face, look};
 use crate::os;
 use egui::{Color32, FontId, Rect, Stroke, Ui, pos2, vec2};
+use sozle_core::tr::t;
 use std::time::{Duration, Instant};
 use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event_loop::ActiveEventLoop;
@@ -62,9 +63,9 @@ impl Pill {
         // the state is written out: it must be clear in silence, without sounds, and from a still picture
         let nothing = String::new();
         let (state, text, color) = match &self.says {
-            Says::Listening(t) if t.is_empty() => ("Listening", &self.hint, l.dim),
-            Says::Listening(t) => ("Listening", t, l.text),
-            Says::Thinking => ("Writing…", &nothing, l.dim),
+            Says::Listening(heard) if heard.is_empty() => (t("Listening"), &self.hint, l.dim),
+            Says::Listening(heard) => (t("Listening"), heard, l.text),
+            Says::Thinking => (t("Writing…"), &nothing, l.dim),
             Says::Note(t) | Says::Trouble(t) => ("", t, l.text),
         };
         let area = ui.max_rect().shrink(SHADOW);

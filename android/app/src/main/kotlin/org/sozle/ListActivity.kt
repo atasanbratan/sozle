@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.View
@@ -38,6 +39,8 @@ class ListActivity : Activity() {
     /** The entry being written again. */
     private var writing: String? = null
     private lateinit var extra: Button
+
+    override fun attachBaseContext(c: Context) = super.attachBaseContext(speaking(c))
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -128,7 +131,7 @@ class ListActivity : Activity() {
     private fun keep() {
         val (days, recordings) = kept()
         fun pick(title: Int, now: Int, of: List<Pair<Int, String>>, set: (Int) -> Unit) {
-            AlertDialog.Builder(this).setTitle(title).setNegativeButton(android.R.string.cancel, null)
+            AlertDialog.Builder(this).setTitle(title).setNegativeButton(R.string.cancel, null)
                 .setSingleChoiceItems(of.map { it.second }.toTypedArray(), of.indexOfFirst { it.first == now }) { d, i -> d.dismiss(); attempt { set(of[i].first) } }.show()
         }
         choose(
@@ -197,7 +200,7 @@ class ListActivity : Activity() {
         word.setText(old)
         heard.setText(oldHeard)
         val dialog = AlertDialog.Builder(this).setTitle(if (old.isEmpty()) R.string.add_word else R.string.edit).setView(form)
-            .setNegativeButton(android.R.string.cancel, null).setPositiveButton(if (old.isEmpty()) R.string.add else R.string.save, null).show()
+            .setNegativeButton(R.string.cancel, null).setPositiveButton(if (old.isEmpty()) R.string.add else R.string.save, null).show()
         // not the builder's listener: that one closes the form also when something is wrong
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val problem = runCatching { Core.get("set word", old, word.text.toString(), heard.text.toString()) }.exceptionOrNull()
@@ -206,7 +209,7 @@ class ListActivity : Activity() {
     }
 
     private fun ask(question: Int, yes: () -> Unit) {
-        AlertDialog.Builder(this).setMessage(question).setNegativeButton(android.R.string.cancel, null).setPositiveButton(R.string.delete) { _, _ -> attempt(yes) }.show()
+        AlertDialog.Builder(this).setMessage(question).setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.delete) { _, _ -> attempt(yes) }.show()
     }
 
     private val adapter = object : BaseAdapter() {

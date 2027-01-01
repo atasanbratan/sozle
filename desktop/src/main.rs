@@ -21,6 +21,7 @@ use gui::Gui;
 use instance::Command;
 use pages::{Action, Page, Pages, Status};
 use pill::{Pill, Says};
+use sozle_core::tr::{self, fill, t};
 use sozle_core::{Mode, Settings, Store, Theme, packs};
 use std::sync::mpsc::{Sender, channel};
 use std::time::Instant;
@@ -87,14 +88,14 @@ impl App {
         self.unbind();
         let name = &self.settings.shortcut;
         self.status.shortcut = match (&self.keys, name.parse::<HotKey>()) {
-            (None, _) => Some("This desktop does not allow shortcuts".into()),
-            (_, Err(_)) => Some(format!("{name} cannot be a shortcut")),
+            (None, _) => Some(t("This desktop does not allow shortcuts").into()),
+            (_, Err(_)) => Some(fill(t("{} cannot be a shortcut"), &[name])),
             (Some(k), Ok(key)) => match k.register(key) {
                 Ok(()) => {
                     self.shortcut = Some(key);
                     None
                 }
-                Err(_) => Some(format!("{name} is used by another app. Choose another shortcut in Settings")),
+                Err(_) => Some(fill(t("{} is used by another app. Choose another shortcut in Settings"), &[name])),
             },
         };
     }
@@ -108,13 +109,20 @@ impl App {
     fn save(&mut self, s: Settings) {
         let old = std::mem::replace(&mut self.settings, s);
         self.status.trouble = self.store.save_settings(&self.settings).err();
-        if old.shortcut != self.settings.shortcut {
-            self.bind();
+        let other = old.app_lang != self.settings.app_lang;
+        if other {
+            speak(&self.settings);
+            if let Some(t) = &self.tray {
+                t.set_menu(Some(tray_menu()));
+            }
+        }
+        if other || old.shortcut != self.settings.shortcut {
+            self.bind(); // says what is wrong in the new language
         }
         if old.keep_days != self.settings.keep_days || old.recordings != self.settings.recordings {
             self.status.trouble = self.store.tidy(&self.settings).err();
         }
-        if old.langs != self.settings.langs
+        if (other || old.langs != self.settings.langs)
             && let Some((g, _)) = &self.window
         {
             g.set_fonts(&self.settings.langs);
@@ -156,11 +164,11 @@ impl App {
         g.window.set_visible(true);
         let s = &self.settings;
         let how = match s.mode {
-            Mode::Both => "Release or tap",
-            Mode::Hold => "Release",
-            Mode::Tap => "Tap",
+            Mode::Both => t("Release or tap {} to finish. Esc cancels"),
+            Mode::Hold => t("Release {} to finish. Esc cancels"),
+            Mode::Tap => t("Tap {} to finish. Esc cancels"),
         };
-        let hint = if self.shortcut.is_some() { format!("{how} {} to finish. Esc cancels", s.shortcut) } else { String::new() };
+        let hint = if self.shortcut.is_some() { fill(how, &[&s.shortcut]) } else { String::new() };
         self.pill = Some((g, Pill::new(hint)));
     }
 
@@ -220,7 +228,7 @@ impl App {
         self.status.writing = None;
         let says = match d {
             Done::Typed => None,
-            Done::Cancelled => Some(Says::Note("Cancelled. Nothing was kept".into())),
+            Done::Cancelled => Some(Says::Note(t("Cancelled. Nothing was kept").into())),
             Done::Note(t) => Some(Says::Note(t)),
             Done::Failed(t) => Some(Says::Trouble(t)),
         };
@@ -289,10 +297,8 @@ impl ApplicationHandler<Event> for App {
         }
         self.keys = GlobalHotKeyManager::new().ok();
         self.bind();
-        let menu = Menu::new();
-        let _ = menu.append_items(&[&MenuItem::with_id("show", "Open sözle", true, None), &MenuItem::with_id("quit", "Quit", true, None)]);
         // some Linux desktops have no tray: the window and the shortcut still work
-        self.tray = TrayIconBuilder::new().with_menu(Box::new(menu)).with_menu_on_left_click(false).with_tooltip("sözle").with_icon(Icon::from_rgba(logo::icon(32, false), 32, 32).unwrap()).build().ok();
+        self.tray = TrayIconBuilder::new().with_menu(tray_menu()).with_menu_on_left_click(false).with_tooltip("sözle").with_icon(Icon::from_rgba(logo::icon(32, false), 32, 32).unwrap()).build().ok();
         if !self.store.missing().is_empty() {
             download::start(&self.store, self.sender());
         }
@@ -407,6 +413,17 @@ impl ApplicationHandler<Event> for App {
     }
 }
 
+/// The app in the language chosen for it, or the system's.
+fn speak(s: &Settings) {
+    if s.app_lang.is_empty() { tr::set(os::languages()) } else { tr::set([&s.app_lang]) }
+}
+
+fn tray_menu() -> Box<Menu> {
+    let menu = Menu::new();
+    let _ = menu.append_items(&[&MenuItem::with_id("show", t("Open sözle"), true, None), &MenuItem::with_id("quit", t("Quit"), true, None)]);
+    Box::new(menu)
+}
+
 fn tray_icon(listening: bool) -> Option<Icon> {
     Icon::from_rgba(logo::icon(32, listening), 32, 32).ok()
 }
@@ -445,6 +462,7 @@ fn run(store: Store, first: Option<Command>) -> Result<(), String> {
         eprintln!("The command line will not reach this app: {e}");
     }
     let settings = store.settings();
+    speak(&settings);
     let status = Status { trouble: store.tidy(&settings).err(), ..Default::default() };
     let mut app = App {
         jobs: dictation::start(store.clone(), send),
