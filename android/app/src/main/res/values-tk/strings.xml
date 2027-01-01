@@ -2,6 +2,7 @@
     <string name="code">tk</string>
     <string name="speak">Gürle</string>
     <string name="stop">Dur</string>
+    <string name="starting">Mikrofon açylýar…</string>
     <string name="listening">Diňleýär</string>
     <string name="writing">Ýazýar…</string>
     <string name="cancelled">Ýatyryldy. Hiç zat saklanmady</string>

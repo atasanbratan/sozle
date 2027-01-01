@@ -130,9 +130,12 @@ class Bubble : AccessibilityService(), Dictation.Ui {
         root.keepScreenOn = true
     }
 
+    override fun hearing() = buzz(root)
+
     override fun level(level: Int) = wave.add(level)
 
     override fun thinking() {
+        buzz(root)
         show(working = true, icon = 0, description = R.string.thinking, strong = false)
         wave.faded = true
         spinner.visibility = View.VISIBLE
@@ -237,11 +240,11 @@ class Bubble : AccessibilityService(), Dictation.Ui {
     }
 }
 
-/** The last loudness levels as bars, newest in the middle; dots in silence. */
+/** The last loudness levels as bars, newest in the middle; dots in silence. Its `android:color` is the colour of the bars. */
 class Wave(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     private val levels = ArrayDeque<Int>()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.bubble_ink)
+        color = context.getColor(attrs?.getAttributeResourceValue(ANDROID, "color", 0)?.takeIf { it != 0 } ?: R.color.bubble_ink)
         strokeCap = Paint.Cap.ROUND
         strokeWidth = 2.5f * resources.displayMetrics.density
     }
@@ -274,5 +277,5 @@ class Wave(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         }
     }
 
-    private companion object { const val BARS = 11 }
+    private companion object { const val BARS = 11; const val ANDROID = "http://schemas.android.com/apk/res/android" }
 }

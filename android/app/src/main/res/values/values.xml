@@ -4,6 +4,7 @@
     <string name="code" translatable="false">en</string>
     <string name="speak">Speak</string>
     <string name="stop">Stop</string>
+    <string name="starting">Starting microphone…</string>
     <string name="listening">Listening</string>
     <string name="writing">Writing…</string>
     <string name="cancelled">Cancelled. Nothing was kept</string>
@@ -83,8 +84,15 @@
     <string name="app_language">App language</string>
     <string name="system">System</string>
     <bool name="light">true</bool>
-    <color name="accent">#0B7A75</color>
-    <color name="hint">#566A69</color>
+    <!-- the same as in desktop/src/look.rs -->
+    <color name="accent">#076F69</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="stop">#993F2B</color>
+    <color name="back">#FCFBF7</color>
+    <color name="card">#FFFFFF</color>
+    <color name="ink">#183330</color>
+    <color name="hint">#526763</color>
+    <color name="line">#DCE2DA</color>
     <color name="bubble">#FFF6E6</color>
     <color name="bubble_ink">#12302E</color>
     <color name="bubble_strong">#0B7A75</color>
@@ -93,6 +101,25 @@
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@color/back</item>
+        <item name="android:colorBackground">@color/back</item>
+        <item name="android:colorBackgroundFloating">@color/card</item>
+        <item name="android:statusBarColor">@color/back</item>
+        <item name="android:navigationBarColor">@color/back</item>
+        <item name="android:windowLightNavigationBar">@bool/light</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+        <item name="android:textColorSecondary">@color/hint</item>
+        <item name="android:textColorTertiary">@color/hint</item>
+        <item name="android:borderlessButtonStyle">@style/Plain</item>
+        <item name="android:alertDialogTheme">@style/Ask</item>
         <item name="android:windowLightStatusBar">@bool/light</item>
+    </style>
+    <style name="Ask" parent="@android:style/Theme.DeviceDefault.Light.Dialog.Alert">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorBackground">@color/card</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+    </style>
+    <style name="Plain" parent="@android:style/Widget.DeviceDefault.Button.Borderless.Colored">
+        <item name="android:textColor">@color/accent</item>
     </style>
 </resources>

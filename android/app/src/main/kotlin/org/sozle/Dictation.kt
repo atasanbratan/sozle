@@ -8,9 +8,9 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.Button
-import android.widget.ProgressBar
 import android.widget.TextView
 import kotlin.concurrent.thread
 import kotlin.math.log10
@@ -22,12 +22,18 @@ private const val IDLE_MS = 30_000L
 
 fun prefs(c: Context): SharedPreferences = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
+/** One short touch, if the phone is set to give them: the microphone is on, or off again. */
+fun buzz(v: View) { v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+
 fun micAllowed(c: Context) = c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
 /** Microphone to text. Call it, and get called back, on the main thread. */
 class Dictation(private val context: Context, private val ui: Ui) {
     interface Ui {
+        /** The microphone is asked for. */
         fun listening()
+        /** It is on: now words count. */
+        fun hearing()
         /** Loudness, 0..50. */
         fun level(level: Int)
         fun thinking()
@@ -60,7 +66,7 @@ class Dictation(private val context: Context, private val ui: Ui) {
                 Core.open(context)
                 check(Core.get("ready") == "true") { context.getString(R.string.need_language) }
                 Core.get("begin", t.id.toString()) // from here on [cancel] can take it back
-                val pcm = record(t) { post { if (t.recording) ui.level(it) } }
+                val pcm = record(t, { post { ui.hearing() } }) { post { if (t.recording) ui.level(it) } }
                 post { ui.thinking() }
                 if (t.wanted) Core.write(pcm, t.id) else ""
             }
@@ -86,7 +92,7 @@ class Dictation(private val context: Context, private val ui: Ui) {
     }
 
     @SuppressLint("MissingPermission") // checked in start()
-    private fun record(t: Take, onLevel: (Int) -> Unit): FloatArray {
+    private fun record(t: Take, onStart: () -> Unit, onLevel: (Int) -> Unit): FloatArray {
         val encoding = AudioFormat.ENCODING_PCM_FLOAT
         val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, encoding)
         val mic = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, encoding, maxOf(min, RATE * 4))
@@ -101,6 +107,7 @@ class Dictation(private val context: Context, private val ui: Ui) {
                 if (n + step > pcm.size) pcm = pcm.copyOf(pcm.size * 2)
                 val got = mic.read(pcm, n, step, AudioRecord.READ_BLOCKING)
                 if (got <= 0) break // the microphone went away: keep what was said
+                if (n == 0) onStart()
                 var sum = 0f
                 for (i in n until n + got) sum += pcm[i] * pcm[i]
                 n += got
@@ -116,10 +123,10 @@ class Dictation(private val context: Context, private val ui: Ui) {
 /** The models take about 100 MB: they leave the memory when nobody has spoken for a while. */
 private val rest = Runnable { thread { runCatching { Core.get("rest") } } }
 
-/** The Speak button, its status line and level meter (layout/speak.xml), for the app and the keyboard. */
+/** The Speak button, its status line and waves (layout/speak.xml), for the app and the keyboard. */
 class SpeakPanel(private val root: View, needMic: () -> Unit, needLanguage: () -> Unit, private val onText: (String) -> Unit) : Dictation.Ui {
     private val status: TextView = root.findViewById(R.id.status)
-    private val level: ProgressBar = root.findViewById(R.id.level)
+    private val wave: Wave = root.findViewById(R.id.wave)
     private val button: Button = root.findViewById(R.id.speak)
     val dictation = Dictation(root.context, this)
 
@@ -142,18 +149,26 @@ class SpeakPanel(private val root: View, needMic: () -> Unit, needLanguage: () -
         if (!ready) Downloads.state(root.context)?.let { status.text = it }
     }
 
-    override fun listening() = show(R.string.listening, R.string.stop, listening = true)
+    override fun listening() = show(R.string.starting, R.string.stop, listening = true)
 
-    override fun level(level: Int) { this.level.progress = level }
+    override fun hearing() {
+        buzz(root)
+        status.setText(R.string.listening)
+    }
+
+    override fun level(level: Int) = wave.add(level)
 
     override fun thinking() {
+        buzz(root)
         show(R.string.writing, R.string.speak, listening = false)
         button.isEnabled = false
+        button.alpha = .5f
     }
 
     override fun done(text: String, problem: String?) {
         refresh()
         button.isEnabled = true
+        button.alpha = 1f
         if (problem != null) status.text = problem
         if (text.isNotEmpty()) onText(text)
         dictation.warmUp()
@@ -162,7 +177,9 @@ class SpeakPanel(private val root: View, needMic: () -> Unit, needLanguage: () -
     private fun show(state: Int, action: Int, listening: Boolean) {
         status.setText(state)
         button.setText(action)
-        level.progress = 0
+        button.backgroundTintList = root.context.getColorStateList(if (listening) R.color.stop else R.color.accent)
+        wave.clear()
+        wave.visibility = if (listening) View.VISIBLE else View.INVISIBLE // keeps its place, so that the button never moves
         root.keepScreenOn = listening
     }
 }

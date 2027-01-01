@@ -11,6 +11,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
 import android.widget.EditText
 import android.widget.PopupMenu
@@ -22,6 +24,7 @@ private const val BUBBLE = 1
 class MainActivity : Activity() {
     private lateinit var text: EditText
     private lateinit var panel: SpeakPanel
+    private val actions: View by lazy { findViewById(R.id.actions) }
 
     override fun attachBaseContext(c: Context) = super.attachBaseContext(speaking(c))
 
@@ -36,24 +39,31 @@ class MainActivity : Activity() {
 
         findViewById<View>(R.id.history).setOnClickListener { open(Page.HISTORY) }
         findViewById<View>(R.id.more).setOnClickListener(::more)
-        // the writing space comes first when the keyboard leaves little
-        val (root, actions) = findViewById<View>(R.id.root) to findViewById<View>(R.id.actions)
+        // the writing space comes first when the keyboard leaves little; then these two are in the menu
+        val root = findViewById<View>(R.id.root)
         root.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
             val tight = bottom - top < 300 * resources.displayMetrics.density * resources.configuration.fontScale
-            val want = if (tight) View.GONE else View.VISIBLE
+            val want = if (tight || text.text.isEmpty()) View.GONE else View.VISIBLE
             if (actions.visibility != want) root.post { actions.visibility = want }
         }
         if (state == null && Core.get("ready") != "true") open(Page.LANGUAGES)
-        findViewById<View>(R.id.copy).setOnClickListener {
-            getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(getString(R.string.app), text.text.toString()))
-        }
-        findViewById<View>(R.id.share).setOnClickListener {
-            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text.text.toString()), null))
-        }
+        text.addTextChangedListener(object : TextWatcher {
+            private var empty = text.text.isEmpty()
+            override fun afterTextChanged(s: Editable) { if (empty != s.isEmpty()) { empty = s.isEmpty(); root.requestLayout() } }
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        })
+        findViewById<View>(R.id.copy).setOnClickListener { copy() }
+        findViewById<View>(R.id.share).setOnClickListener { share() }
     }
 
+    private fun copy() = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(getString(R.string.app), text.text.toString()))
+
+    private fun share() = startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text.text.toString()), null))
+
     private fun more(button: View) {
-        val actions = listOf<Pair<Int, () -> Unit>>(
+        val hidden = text.text.isNotEmpty() && this.actions.visibility == View.GONE
+        val actions = (if (hidden) listOf<Pair<Int, () -> Unit>>(R.string.copy to ::copy, R.string.share to ::share) else listOf()) + listOf<Pair<Int, () -> Unit>>(
             R.string.words to { open(Page.WORDS) },
             R.string.languages to { open(Page.LANGUAGES) },
             R.string.bubble to { if (micAllowed(this)) explainBubble() else askMic(BUBBLE) },

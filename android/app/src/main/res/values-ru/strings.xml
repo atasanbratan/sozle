@@ -2,6 +2,7 @@
     <string name="code">ru</string>
     <string name="speak">Говорить</string>
     <string name="stop">Стоп</string>
+    <string name="starting">Включаю микрофон…</string>
     <string name="listening">Слушаю</string>
     <string name="writing">Записываю…</string>
     <string name="cancelled">Отменено. Ничего не сохранено</string>

@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.Resources
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.View
@@ -98,8 +99,10 @@ class ListActivity : Activity() {
                 }
             }
             Page.LANGUAGES -> {
-                // those in use on top; while the page is open nothing moves
+                // those in use on top, at first those of the phone; while the page is open nothing moves
                 val order = all.map { it.id }
+                val locales = Resources.getSystem().configuration.locales
+                val mine = if (Core.get("ready") == "true") listOf() else List(locales.size()) { locales[it].language }
                 val now = Core.list("languages").map { it as JSONArray }.map { l ->
                     val (code, english, native) = listOf(l.getString(0), l.getString(1), l.getString(2))
                     val on = l.getBoolean(3)
@@ -110,7 +113,7 @@ class ListActivity : Activity() {
                         download()
                     }
                 }
-                if (order.isEmpty()) now.sortedByDescending { it.on } else now.sortedBy { order.indexOf(it.id) }
+                if (order.isEmpty()) now.sortedByDescending { it.on == true || it.id in mine } else now.sortedBy { order.indexOf(it.id) }
             }
         }
         if (page == Page.HISTORY) {
