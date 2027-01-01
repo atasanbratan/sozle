@@ -58,7 +58,8 @@ pub fn start(store: Store, send: impl Fn(Event) + Clone + Send + 'static) -> Sen
                     let done = dictate(&store, &mut engine, &mut typist, id, end, &send);
                     store.end(id);
                     // also gives a recording that could not be written an entry, to try again
-                    done.and_then(|d| store.tidy(&store.settings()).map(|()| d))
+                    let tidy = store.tidy(&store.settings());
+                    done.and_then(|d| tidy.map(|()| d))
                 }
                 Job::Retry(id) => store.write_again(&mut engine, id).and_then(|t| if t.is_empty() { Err(SILENCE.into()) } else { Ok(Done::Note("Written again".into())) }),
             };
@@ -100,7 +101,7 @@ fn dictate(store: &Store, engine: &mut Option<Engine>, typist: &mut os::Typist, 
         Ok(None) => return store.delete(id).map(|()| Done::Cancelled),
         Err(e) => return store.delete(id).and(Err(e)),
     };
-    let w = store.write(engine, &heard?, id)?; // a failure keeps the recording, to try again
+    let w = heard.and_then(|pcm| store.write(engine, &pcm, id)).map_err(|e| if store.has_recording(id) { format!("{e}. The recording is in the history, to try again") } else { e })?;
     if w.text.is_empty() {
         return store.delete(id).and(Err(SILENCE.into()));
     }

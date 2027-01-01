@@ -48,11 +48,12 @@ impl Pill {
 
     /// Ends with a message, and goes by itself.
     pub fn say(&mut self, says: Says) {
-        let n = match &says {
-            Says::Note(t) | Says::Trouble(t) => t.chars().count() as u64,
+        let ms = match &says {
+            Says::Trouble(t) => 3500 + 50 * t.chars().count(),
+            Says::Note(t) => 1500 + 50 * t.chars().count(),
             _ => 0,
         };
-        (self.says, self.until) = (says, Some(Instant::now() + Duration::from_millis(1500 + 50 * n)));
+        (self.says, self.until) = (says, Some(Instant::now() + Duration::from_millis(ms as u64)));
     }
 
     pub fn ui(&mut self, ui: &mut Ui) {
