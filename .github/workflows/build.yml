@@ -23,7 +23,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       # the recognition test needs recordings and languages, which are not in the repository
-      - run: cargo test --workspace -- --skip engine::
+      - run: "cargo test --workspace -- --skip engine::"
       - if: runner.os == 'Windows'
         shell: bash
         run: cargo build --release -p sozle && mkdir out && cp target/release/sozle.exe out/Sozle.exe
