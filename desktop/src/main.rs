@@ -169,7 +169,7 @@ impl App {
             Mode::Tap => t("Tap {} to finish. Esc cancels"),
         };
         let hint = if self.shortcut.is_some() { fill(how, &[&s.shortcut]) } else { String::new() };
-        self.pill = Some((g, Pill::new(hint)));
+        self.pill = Some((g, Pill::new(hint, s.live)));
     }
 
     fn begin(&mut self, event_loop: &ActiveEventLoop) {
@@ -197,8 +197,12 @@ impl App {
 
     fn end(&mut self, how: mic::End) {
         if let State::Listening(end) = &self.state {
+            let cancelled = matches!(how, mic::End::Cancel);
             let _ = end.send(how);
             self.thinking();
+            if cancelled {
+                self.pill = None;
+            }
         }
     }
 
@@ -227,8 +231,7 @@ impl App {
         self.set(State::Idle);
         self.status.writing = None;
         let says = match d {
-            Done::Typed => None,
-            Done::Cancelled => Some(Says::Note(t("Cancelled. Nothing was kept").into())),
+            Done::Typed | Done::Cancelled => None,
             Done::Note(t) => Some(Says::Note(t)),
             Done::Failed(t) => Some(Says::Trouble(t)),
         };
@@ -313,7 +316,7 @@ impl ApplicationHandler<Event> for App {
             Event::Command(c) => self.command(event_loop, c),
             Event::Level(level) => {
                 if let Some((g, p)) = &mut self.pill {
-                    p.level = level;
+                    p.hear(level);
                     g.repaint = Some(Instant::now());
                 }
                 return;

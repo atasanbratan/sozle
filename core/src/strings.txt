@@ -62,10 +62,6 @@ Tap {} to finish. Esc cancels
 Нажмите {}, чтобы закончить. Esc — отмена
 Gutarmak üçin {} düwmesini basyň. Esc ýatyrýar
 
-Cancelled. Nothing was kept
-Отменено. Ничего не сохранено
-Ýatyryldy. Hiç zat saklanmady
-
 Open sözle
 Открыть sözle
 sözle aç
@@ -73,6 +69,10 @@ sözle aç
 Quit
 Выход
 Çyk
+
+Starting microphone…
+Включаю микрофон…
+Mikrofon açylýar…
 
 Listening
 Слушаю

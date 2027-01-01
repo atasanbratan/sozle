@@ -33,6 +33,11 @@ pub fn languages() -> Vec<String> {
 }
 
 /// fontconfig knows the font of every desktop, and for every language.
+// shortcut: every desktop keeps its "less motion" elsewhere; ask the settings portal if somebody needs it
+pub fn still() -> bool {
+    false
+}
+
 pub fn fonts(langs: &[String]) -> (String, String, Vec<String>) {
     let find = |what: &str| -> Option<String> {
         let out = Command::new("fc-match").args(["-f", "%{file}", what]).output().ok()?;

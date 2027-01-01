@@ -1,5 +1,6 @@
 //! Colours, type and the few widgets of our own.
 
+use crate::os;
 use crate::logo::{CREAM, EYES, MOUTH, STROKE, TURQUOISE};
 use egui::{Color32, CornerRadius, FontFamily, FontId, Painter, Rect, Response, RichText, Sense, Stroke, Theme, Ui, WidgetInfo, pos2, vec2};
 
@@ -21,25 +22,25 @@ const fn rgb(c: u32) -> Color32 {
 }
 
 const LIGHT: Look = Look {
-    back: rgb(0xFAF7F0),
-    side: rgb(0xF0EBDF),
+    back: rgb(0xFCFBF7),
+    side: rgb(0xEFF2EB),
     card: rgb(0xFFFFFF),
-    text: rgb(0x1B2A29),
-    dim: rgb(0x5D6B69),
-    line: rgb(0xE2DCCD),
-    accent: rgb(0x0B7A75),
+    text: rgb(0x183330),
+    dim: rgb(0x526763),
+    line: rgb(0xDCE2DA),
+    accent: rgb(0x076F69),
     on_accent: rgb(0xFFFFFF),
     red: rgb(0xB83A20),
 };
 const DARK: Look = Look {
-    back: rgb(0x121B1B),
-    side: rgb(0x0C1414),
-    card: rgb(0x1B2727),
-    text: rgb(0xEFEBE0),
-    dim: rgb(0x9DAAA7),
-    line: rgb(0x2C3B3A),
-    accent: rgb(0x5CC9BE),
-    on_accent: rgb(0x0C1414),
+    back: rgb(0x122120),
+    side: rgb(0x0D1918),
+    card: rgb(0x1A2D2B),
+    text: rgb(0xF1F4EA),
+    dim: rgb(0xABC0BA),
+    line: rgb(0x314945),
+    accent: rgb(0x79DAC6),
+    on_accent: rgb(0x0D1918),
     red: rgb(0xFF8A6E),
 };
 
@@ -54,15 +55,17 @@ pub fn bold(size: f32) -> FontId {
 /// Dresses egui's own widgets.
 pub fn apply(ctx: &egui::Context) {
     ctx.tessellation_options_mut(|t| t.prerasterized_discs = false); // drawn from a picture they would have rough edges
+    let still = os::still();
     for theme in [Theme::Light, Theme::Dark] {
         let l = look(theme);
         ctx.style_mut_of(theme, |s| {
+            s.animation_time = if still { 0.0 } else { 0.125 };
             s.spacing.item_spacing = vec2(8.0, 8.0);
             s.spacing.button_padding = vec2(12.0, 6.0);
             s.spacing.interact_size.y = 30.0;
             s.spacing.scroll = egui::style::ScrollStyle::thin();
             for (style, font) in &mut s.text_styles {
-                font.size = if *style == egui::TextStyle::Small { 12.5 } else { 14.5 };
+                font.size = if *style == egui::TextStyle::Small { 12.5 } else { 15.0 };
             }
             let v = &mut s.visuals;
             v.override_text_color = Some(l.text);
@@ -97,7 +100,16 @@ pub fn dim(ui: &mut Ui, text: impl Into<String>) -> Response {
 
 pub fn primary(ui: &mut Ui, text: &str) -> bool {
     let l = look(ui.theme());
-    ui.add(egui::Button::new(RichText::new(text).color(l.on_accent)).fill(l.accent).stroke(Stroke::NONE)).clicked()
+    let b = ui.add(egui::Button::new(RichText::new(text).color(l.on_accent)).fill(l.accent).stroke(Stroke::NONE));
+    ring(ui, &b, 8);
+    b.clicked()
+}
+
+/// Shows the keyboard's place on what is filled with the accent, where the usual edge cannot be seen.
+pub fn ring(ui: &Ui, b: &Response, corner: u8) {
+    if b.has_focus() {
+        ui.painter().rect_stroke(b.rect.expand(3.0), corner + 3, Stroke::new(1.5, look(ui.theme()).accent), egui::StrokeKind::Inside);
+    }
 }
 
 /// An on/off switch. `name` is for screen readers.
@@ -113,9 +125,7 @@ pub fn switch(ui: &mut Ui, on: &mut bool, name: &str) -> bool {
     let (off, p) = (rgb(0x788684), ui.painter()); // 3 to 1 on both cards
     p.rect_filled(r, 12.0, off.lerp_to_gamma(l.accent, t));
     p.circle_filled(pos2(r.left() + 12.0 + 18.0 * t, r.center().y), 8.5, Color32::WHITE.lerp_to_gamma(l.on_accent, t));
-    if response.has_focus() {
-        p.rect_stroke(r.expand(3.0), 15.0, Stroke::new(1.5, l.accent), egui::StrokeKind::Inside);
-    }
+    ring(ui, &response, 12);
     response.changed()
 }
 
@@ -132,6 +142,7 @@ pub fn choice<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, of: &[(T, &str)])
             let text = RichText::new(*name).color(if on { l.on_accent } else { l.text });
             let b = ui.add(egui::Button::new(text).fill(if on { l.accent } else { l.card }));
             b.widget_info(|| WidgetInfo::selected(egui::accesskit::Role::RadioButton, true, on, name));
+            ring(ui, &b, 8);
             if b.clicked() && !on {
                 (*value, changed) = (*v, true);
             }
@@ -143,7 +154,7 @@ pub fn choice<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, of: &[(T, &str)])
 /// The ö. `open` (0 to 1) is how wide the mouth is.
 pub fn face(p: &Painter, r: Rect, open: f32, ink: Color32) {
     let (u, at) = (r.width() / 100.0, |c: [f32; 2]| r.min + vec2(c[0], c[1]) * r.width() / 100.0);
-    let size = MOUTH.1 * (0.72 + 0.5 * open);
+    let size = MOUTH.1 * (0.65 + 0.46 * open);
     p.circle_stroke(at(MOUTH.0), size * u, Stroke::new(STROKE * u, ink));
     for e in EYES.0 {
         p.circle_filled(at(e), EYES.1 * u, ink);
@@ -153,5 +164,5 @@ pub fn face(p: &Painter, r: Rect, open: f32, ink: Color32) {
 pub fn logo(p: &Painter, r: Rect) {
     let c = |c: [u8; 3]| Color32::from_rgb(c[0], c[1], c[2]);
     p.rect_filled(r, r.width() * 0.26, c(TURQUOISE));
-    face(p, r, 0.56, c(CREAM));
+    face(p, r, 0.76, c(CREAM)); // as wide as in logo.rs
 }

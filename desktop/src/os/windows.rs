@@ -18,7 +18,7 @@ use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{AccessibleObjectFromWindow, IAccessible};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{Interface, PCWSTR, PWSTR, w};
+use windows::core::{BOOL, Interface, PCWSTR, PWSTR, w};
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::{Window, WindowAttributes};
 
@@ -38,6 +38,14 @@ pub fn languages() -> Vec<String> {
 }
 
 /// Regular, bold, and more for scripts the first two lack.
+/// Does the user want less motion?
+pub fn still() -> bool {
+    let mut moves = BOOL(1);
+    // SAFETY: the out-pointer is a BOOL, as documented for this question
+    let _ = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some((&raw mut moves).cast()), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) };
+    !moves.as_bool()
+}
+
 pub fn fonts(langs: &[String]) -> (String, String, Vec<String>) {
     let dir = std::env::var("WINDIR").unwrap_or("C:\\Windows".into()) + "\\Fonts\\";
     let mut more: Vec<String> = langs

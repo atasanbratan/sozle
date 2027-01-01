@@ -79,11 +79,16 @@ fn dictate(store: &Store, engine: &mut Option<Engine>, typist: &mut os::Typist, 
     let recorder = {
         let (send, mic) = (send.clone(), s.mic.clone());
         std::thread::spawn(move || {
-            if s.sounds {
-                mic::chime(true);
-            }
-            let whole = mic::record(&mic, &end, &out, file.as_deref(), |l| send(Event::Level(l)));
-            if s.sounds && whole.is_ok() {
+            // the sounds mean that the microphone is on, and off again: a slow or broken one must not say so
+            let mut on = false;
+            let whole = mic::record(&mic, &end, &out, file.as_deref(), |l| {
+                if s.sounds && !on {
+                    mic::chime(true);
+                }
+                on = true;
+                send(Event::Level(l))
+            });
+            if s.sounds && on {
                 mic::chime(false);
             }
             send(Event::Thinking);

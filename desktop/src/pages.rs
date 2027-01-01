@@ -1,8 +1,8 @@
 //! The main window: history, words, languages and settings.
 
-use crate::look::{Look, bold, choice, dim, heading, logo, look, primary, switch};
+use crate::look::{Look, bold, choice, dim, heading, logo, look, primary, ring, switch};
 use crate::{mic, os};
-use egui::{Align, Button, Color32, Layout, Margin, Rect, RichText, ScrollArea, Sense, Stroke, TextEdit, Ui, UiBuilder, WidgetInfo, pos2, vec2};
+use egui::{Align, Align2, Button, Color32, FontId, Layout, Margin, Painter, Pos2, Rect, RichText, ScrollArea, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 use sozle_core::packs::{self, LANGUAGES};
 use sozle_core::store::now;
 use sozle_core::tr::{self, fill, t};
@@ -43,7 +43,7 @@ pub struct Pages {
     store: Store,
     pub page: Page,
     settings: Settings,
-    /// The languages shown on top: those in use when the page opened, so that none jumps away from under the mouse.
+    /// The languages shown on top: those in use when the page opened, so that none jumps away from under the mouse. At first, the system's.
     first: Vec<String>,
     history: Vec<Entry>,
     words: Vec<Word>,
@@ -77,7 +77,7 @@ impl Pages {
         let mut p = Pages {
             page,
             settings: Settings::default(),
-            first: store.settings().langs,
+            first: first(&store.settings()),
             history: vec![],
             words: vec![],
             mics: vec![],
@@ -132,7 +132,7 @@ impl Pages {
         (self.word, self.heard, self.word_missing) = Default::default();
         self.refresh();
         self.practice = self.history.is_empty().then(String::new);
-        self.first = self.settings.langs.clone();
+        self.first = first(&self.settings);
         std::mem::take(&mut self.capturing).then_some(Action::Capture(false))
     }
 
@@ -166,18 +166,29 @@ impl Pages {
             logo(ui.painter(), r);
             heading(ui, "sözle", 21.0);
         });
-        ui.add_space(14.0);
+        ui.add_space(20.0);
         for (page, name) in [(Page::History, t("History")), (Page::Words, t("Words")), (Page::Languages, t("Languages")), (Page::Settings, t("Settings"))] {
             let on = self.page == page;
-            let text = if on { RichText::new(name).font(bold(14.5)).color(l.accent) } else { RichText::new(name) };
-            let b = Button::new(text).fill(if on { l.card } else { Color32::TRANSPARENT }).stroke(Stroke::NONE).min_size(vec2(ui.available_width(), 34.0)).selected(on).right_text("");
-            let b = ui.add(b);
+            let ink = if on { l.on_accent } else { l.text };
+            let (r, b) = ui.allocate_exact_size(vec2(ui.available_width(), 41.0), Sense::click());
+            ui.painter().rect_filled(r, 10.0, if on { l.accent } else if b.hovered() { l.card } else { Color32::TRANSPARENT });
+            ring(ui, &b, 10);
+            icon(ui.painter(), r.left_center() + vec2(21.0, 0.0), page, Stroke::new(1.6, ink));
+            let font = if on { bold(15.0) } else { FontId::proportional(15.0) };
+            ui.painter().text(r.left_center() + vec2(40.0, 0.0), Align2::LEFT_CENTER, name, font, ink);
             b.widget_info(|| WidgetInfo::selected(egui::accesskit::Role::Tab, true, on, name));
             if b.clicked() && !on {
                 act = self.open(page);
             }
         }
         ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
+            if self.ready && status.shortcut.is_none() {
+                // drawn like a key, so that nobody takes it for "the microphone is on"
+                egui::Frame::NONE.stroke(Stroke::new(1.0, l.dim)).corner_radius(5).inner_margin(Margin::symmetric(8, 3)).show(ui, |ui| {
+                    ui.label(RichText::new(&self.settings.shortcut).font(bold(13.0)));
+                });
+                dim(ui, t("Shortcut"));
+            }
             if let Some((done, of)) = status.download {
                 ui.add(egui::ProgressBar::new(done as f32 / of.max(1) as f32).desired_height(6.0).fill(l.accent));
                 dim(ui, fill(t("Downloading, {} of {}"), &[&mb(done), &mb(of)]));
@@ -188,7 +199,7 @@ impl Pages {
 
     fn title(&mut self, ui: &mut Ui, name: &str, find: &str) {
         ui.horizontal(|ui| {
-            heading(ui, name, 24.0);
+            heading(ui, name, 27.0);
             if !find.is_empty() {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.add(TextEdit::singleline(&mut self.find).hint_text(find).desired_width(190.0).margin(Margin::symmetric(10, 7)));
@@ -234,18 +245,26 @@ impl Pages {
                 }
             });
         } else {
-            self.how(ui, l, status);
+            // later the key at the side is enough
+            if self.practice.is_some() || status.shortcut.is_some() || os::advice().is_some() {
+                self.how(ui, l, status);
+            }
             if let Some(text) = &mut self.practice {
                 ui.add(TextEdit::multiline(text).hint_text(t("Try it here: click, and speak a sentence")).desired_rows(2).desired_width(f32::INFINITY).margin(Margin::symmetric(10, 7)));
             }
         }
         ui.add_space(4.0);
         if !self.history.is_empty() {
-            ui.horizontal_wrapped(|ui| {
-                dim(ui, kept(&self.settings));
-                if small(ui, t("Change")) {
-                    act.extend(self.open(Page::Settings));
-                }
+            ui.horizontal(|ui| {
+                ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                    if small(ui, t("Change")) {
+                        act.extend(self.open(Page::Settings));
+                    }
+                    ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                        ui.add_space(6.0); // level with the button's text
+                        dim(ui, kept(&self.settings));
+                    });
+                });
             });
         }
         if self.history.is_empty() {
@@ -268,11 +287,11 @@ impl Pages {
         ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             for i in found.iter().take(self.shown) {
                 let e = &self.history[*i];
-                card(ui, l, |ui| {
+                let row = |ui: &mut Ui| {
                     if e.text.is_empty() {
-                        ui.label(RichText::new(t("Not written yet. The recording is kept.")).color(l.dim).italics());
+                        ui.label(RichText::new(t("Not written yet. The recording is kept.")).font(bold(15.0)).color(l.accent));
                     } else {
-                        ui.add(egui::Label::new(&e.text).wrap().selectable(true));
+                        ui.add(egui::Label::new(RichText::new(&e.text).size(16.0)).wrap().selectable(true));
                     }
                     ui.horizontal(|ui| {
                         let lang = LANGUAGES.iter().find(|x| x.0 == e.lang).map_or(String::new(), |x| format!(", {}", t(x.1)));
@@ -296,23 +315,25 @@ impl Pages {
                                 ui.label(if sound { t("Delete the text and its recording?") } else { t("Delete this text?") });
                                 return;
                             }
-                            let again = |ui: &mut Ui, name: &str| ui.add_enabled(!status.busy, Button::new(name)).clicked();
-                            ui.menu_button(t("More"), |ui| {
-                                if sound && !e.text.is_empty() && again(ui, t("Write again")) {
+                            let menu = ui.menu_button(RichText::new("•••").color(l.dim), |ui| {
+                                if sound && !e.text.is_empty() && ui.add_enabled(!status.busy, Button::new(t("Write again"))).clicked() {
                                     act.push(Action::Retry(e.id));
                                 }
                                 if ui.button(t("Delete…")).clicked() {
                                     self.deleting = Some(e.id);
                                 }
                             });
+                            menu.response.widget_info(|| WidgetInfo::labeled(egui::accesskit::Role::Button, true, t("More")));
+                            menu.response.on_hover_text(t("More"));
                             if e.text.is_empty() {
-                                if sound && again(ui, t("Try again")) {
+                                if sound && ui.add_enabled_ui(!status.busy, |ui| primary(ui, t("Try again"))).inner {
                                     act.push(Action::Retry(e.id));
                                 }
                                 return;
                             }
                             let copied = self.copied.0 == e.id && time < self.copied.1;
-                            if ui.button(if copied { t("Copied") } else { t("Copy") }).clicked() {
+                            let name = RichText::new(if copied { t("Copied") } else { t("Copy") }).font(bold(14.0)).color(l.accent);
+                            if ui.add(Button::new(name).frame_when_inactive(false)).clicked() {
                                 self.trouble = os::copy(&e.text).err();
                                 if self.trouble.is_none() {
                                     self.copied = (e.id, time + 2.0);
@@ -321,7 +342,13 @@ impl Pages {
                             }
                         });
                     });
-                });
+                };
+                // only what needs the user stands out
+                if e.text.is_empty() {
+                    framed(ui, l.back.lerp_to_gamma(l.accent, 0.085), row);
+                } else {
+                    card(ui, l, row);
+                }
             }
             ui.horizontal_wrapped(|ui| {
                 if found.len() > self.shown && ui.button(t("Show more")).clicked() {
@@ -597,11 +624,54 @@ fn pressed(i: &egui::InputState) -> Option<Option<String>> {
     })
 }
 
-fn card<R>(ui: &mut Ui, l: &Look, add: impl FnOnce(&mut Ui) -> R) {
-    egui::Frame::NONE.fill(l.card).stroke(Stroke::new(1.0, l.line)).corner_radius(10).inner_margin(Margin::symmetric(14, 10)).show(ui, |ui| {
+/// The languages to show on top.
+fn first(s: &Settings) -> Vec<String> {
+    if !s.langs.is_empty() {
+        return s.langs.clone();
+    }
+    os::languages().iter().filter_map(|l| l.split(['-', '_', '.']).next()).map(Into::into).collect()
+}
+
+fn icon(p: &Painter, c: Pos2, page: Page, pen: Stroke) {
+    let line = |from: [f32; 2], to: [f32; 2]| _ = p.line_segment([c + from.into(), c + to.into()], pen);
+    match page {
+        Page::History => {
+            p.circle_stroke(c, 7.5, pen);
+            line([0.0, -4.5], [0.0, 0.0]);
+            line([0.0, 0.0], [3.8, 2.3]);
+        }
+        Page::Words => {
+            for x in [-8.0, 0.0] {
+                p.rect_stroke(Rect::from_min_size(c + vec2(x, -6.5), vec2(8.0, 13.0)), 1.0, pen, StrokeKind::Middle);
+            }
+        }
+        Page::Languages => {
+            p.circle_stroke(c, 8.0, pen);
+            line([-8.0, 0.0], [8.0, 0.0]);
+            p.add(egui::epaint::EllipseShape::stroke(c, vec2(3.4, 8.0), pen));
+        }
+        Page::Settings => {
+            for (x, y) in [(-3.0, -5.0), (3.0, 0.0), (-2.0, 5.0)] {
+                line([-8.0, y], [x - 2.0, y]);
+                line([x + 2.0, y], [8.0, y]);
+                p.circle_stroke(c + vec2(x, y), 1.85, pen);
+            }
+        }
+    }
+}
+
+fn framed(ui: &mut Ui, fill: Color32, add: impl FnOnce(&mut Ui)) -> Rect {
+    let frame = egui::Frame::NONE.fill(fill).corner_radius(11).inner_margin(Margin::symmetric(12, 10));
+    frame.show(ui, |ui| {
         ui.set_width(ui.available_width());
         add(ui)
-    });
+    }).response.rect
+}
+
+/// One thing in a list, with a line below.
+fn card(ui: &mut Ui, l: &Look, add: impl FnOnce(&mut Ui)) {
+    let r = framed(ui, Color32::TRANSPARENT, add);
+    ui.painter().hline(r.x_range(), r.bottom(), Stroke::new(1.0, l.line));
 }
 
 fn row(ui: &mut Ui, l: &Look, name: &str, more: &str, control: impl FnOnce(&mut Ui)) {
@@ -617,6 +687,9 @@ fn row(ui: &mut Ui, l: &Look, name: &str, more: &str, control: impl FnOnce(&mut 
                     dim(ui, more);
                 });
             }
+            if narrow {
+                ui.spacing_mut().button_padding.x = 8.0;
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), control);
         });
         if narrow && !more.is_empty() {
@@ -627,7 +700,7 @@ fn row(ui: &mut Ui, l: &Look, name: &str, more: &str, control: impl FnOnce(&mut 
 
 fn group(ui: &mut Ui, name: &str) {
     ui.add_space(6.0);
-    heading(ui, name, 15.0);
+    ui.label(RichText::new(name).font(bold(16.0)).color(look(ui.theme()).accent));
 }
 
 /// What stays on the computer, in words.

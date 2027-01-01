@@ -84,8 +84,8 @@ fn open(name: &str, heard: Sender<Result<Vec<f32>, String>>) -> Result<(Option<c
     Ok((Some(stream), supported.sample_rate()))
 }
 
-/// Records until told to end, and returns what had the focus then; None: cancelled. Sends 16 kHz mono to `out` and its loudness (0 to 1) to `level`, and
-/// keeps a copy in `file`. If the microphone goes away, what was said so far counts.
+/// Records until told to end, and returns what had the focus then; None: cancelled. Sends 16 kHz mono to `out` and its loudness (0 to 1) to `level`, for the
+/// first time when the microphone really gives sound, and keeps a copy in `file`. If the microphone goes away, what was said so far counts.
 pub fn record(name: &str, end: &Receiver<End>, out: &Sender<Vec<f32>>, file: Option<&Path>, mut level: impl FnMut(f32)) -> Result<Option<Focus>, String> {
     let (send, heard) = channel();
     let (stream, rate) = open(name, send)?;
@@ -111,7 +111,9 @@ pub fn record(name: &str, end: &Receiver<End>, out: &Sender<Vec<f32>>, file: Opt
             }
         }
         samples += raw.len();
-        level(loudness(&raw));
+        if samples > 0 && done.is_none() {
+            level(loudness(&raw));
+        }
         let pcm = resampler.push(&raw, done.is_some());
         if let Some(w) = &mut wav
             && w.push(&pcm).is_err()
@@ -143,14 +145,14 @@ pub fn chime(up: bool) {
         let supported = device.default_output_config().ok()?;
         fn play<T: SizedSample + FromSample<f32>>(device: &cpal::Device, config: cpal::StreamConfig, up: bool) -> Option<cpal::Stream> {
             let (rate, channels, mut n) = (config.sample_rate as f32, config.channels as usize, 0f32);
-            let notes = if up { [660.0, 990.0] } else { [990.0, 660.0] };
+            let notes = if up { [554.37, 739.99] } else { [739.99, 554.37] };
             let sound = move |out: &mut [T], _: &_| {
                 for frame in out.chunks_exact_mut(channels) {
                     let (t, mut x) = (n / rate, 0.0);
                     for (i, hz) in notes.iter().enumerate() {
-                        let t = t - i as f32 * 0.07;
+                        let t = t - i as f32 * 0.054;
                         if t > 0.0 {
-                            x += (t * hz * std::f32::consts::TAU).sin() * (-t * 32.0).exp() * (t * 400.0).min(1.0) * 0.09;
+                            x += (t * hz * std::f32::consts::TAU).sin() * (-t * 39.0).exp() * (t * 200.0).min(1.0) * 0.065;
                         }
                     }
                     frame.fill(T::from_sample(x));

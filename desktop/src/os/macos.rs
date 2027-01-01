@@ -68,6 +68,15 @@ pub fn languages() -> Vec<String> {
     all.iter().map(|l| l.to_string()).collect()
 }
 
+/// Does the user want less motion?
+pub fn still() -> bool {
+    // SAFETY: a documented property, read on the main thread
+    unsafe {
+        let workspace: Retained<NSObject> = msg_send![class!(NSWorkspace), sharedWorkspace];
+        msg_send![&workspace, accessibilityDisplayShouldReduceMotion]
+    }
+}
+
 pub fn fonts(langs: &[String]) -> (String, String, Vec<String>) {
     // one file for every script, big: only for languages the system font lacks
     let latin = ["en", "ru", "uk", "be", "bg", "sr", "mk", "el", "tr", "tk", "de", "fr", "es", "it", "pt", "pl", "cs", "sk", "nl", "sv", "no", "da", "fi", "hu", "ro", "hr", "sl", "lt", "lv", "et", "is", "af", "sq", "az", "uz", "vi", "id", "ms", "bs", "ku"];
