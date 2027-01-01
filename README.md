@@ -21,7 +21,7 @@ choose.
 | | |
 |---|---|
 | Windows 10+ | `Sozle.exe` is the whole program, run it from anywhere |
-| macOS 11+ | unpack `Sozle-macOS.zip`; allow the microphone and Accessibility (for typing) |
+| macOS 11+ | unpack `Sozle-macOS.zip` and open it. The first time macOS blocks it: System Settings, Privacy & Security, Open Anyway. Then allow the microphone and Accessibility (for typing) |
 | Linux | `./install-linux.sh`. X11: everything works. Wayland gives shortcuts only to the desktop itself: in its keyboard settings, add one that runs `sozle toggle`; for typing install `wtype`, or paste the copied text. On GNOME the tray icon needs the AppIndicator extension |
 | Android 10+ | one APK: `arm64-v8a` for nearly all phones, `armeabi-v7a` for old 32-bit ones, `x86_64` for emulators |
 
