@@ -18,7 +18,7 @@ foreach ($time in 'first', 'second') {
     Check "$time setup: it starts" ((& "$dir\sozle.exe" version | Out-String).Trim() -match '^\d+\.\d+\.\d+$')
 }
 Check 'desktop shortcut, and no start with Windows unless asked' ((Test-Path $desk) -and -not (Starts))
-Remove-Item $desk
+for ($i = 0; $i -lt 50 -and (Test-Path $desk); $i++) { Remove-Item $desk -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 200 } # Windows still reads the new shortcut
 Set-ItemProperty $run sozle '"C:\elsewhere\sozle.exe" --hidden'
 Start-Process $setup '/S' -Wait
 Check 'a removed shortcut stays away' (-not (Test-Path $desk))
