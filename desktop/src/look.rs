@@ -1,7 +1,7 @@
 //! Colours, type and the few widgets of our own.
 
 use crate::os;
-use crate::logo::{CREAM, EYES, MOUTH, STROKE, TURQUOISE};
+use crate::logo::{CORNER, CREAM, EYES, MOUTH, STROKE, TURQUOISE};
 use egui::{Color32, CornerRadius, FontFamily, FontId, Painter, Rect, Response, RichText, Sense, Stroke, Theme, Ui, WidgetInfo, pos2, vec2};
 
 #[derive(Clone, Copy)]
@@ -155,7 +155,9 @@ pub fn choice<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, of: &[(T, &str)])
 pub fn face(p: &Painter, r: Rect, open: f32, ink: Color32) {
     let (u, at) = (r.width() / 100.0, |c: [f32; 2]| r.min + vec2(c[0], c[1]) * r.width() / 100.0);
     let size = MOUTH.1 * (0.65 + 0.46 * open);
-    p.circle_stroke(at(MOUTH.0), size * u, Stroke::new(STROKE * u, ink));
+    // it opens downwards, like a jaw: the gap to the dots stays
+    let middle = [MOUTH.0[0], MOUTH.0[1] + size - MOUTH.1];
+    p.circle_stroke(at(middle), size * u, Stroke::new(STROKE * u, ink));
     for e in EYES.0 {
         p.circle_filled(at(e), EYES.1 * u, ink);
     }
@@ -163,6 +165,6 @@ pub fn face(p: &Painter, r: Rect, open: f32, ink: Color32) {
 
 pub fn logo(p: &Painter, r: Rect) {
     let c = |c: [u8; 3]| Color32::from_rgb(c[0], c[1], c[2]);
-    p.rect_filled(r, r.width() * 0.26, c(TURQUOISE));
+    p.rect_filled(r, r.width() * CORNER / 100.0, c(TURQUOISE));
     face(p, r, 0.76, c(CREAM)); // as wide as in logo.rs
 }
