@@ -208,7 +208,7 @@ dependencies = [
 
 [[package]]
 name = "sozle-android"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "jni",
  "nanoserde",
@@ -217,7 +217,7 @@ dependencies = [
 
 [[package]]
 name = "sozle-core"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "miniz_oxide",
  "nanoserde",

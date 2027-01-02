@@ -52,6 +52,9 @@ pub struct Settings {
     /// How many of the last recordings to keep.
     #[nserde(default_with = "ten")]
     pub recordings: u32,
+    /// Look for new versions of the app.
+    #[nserde(default_with = "yes")]
+    pub updates: bool,
 }
 
 /// Held with one finger, and not taken by other dictation apps, editors or the system.
@@ -78,6 +81,7 @@ impl Default for Settings {
             app_lang: String::new(),
             keep_days: 0,
             recordings: ten(),
+            updates: yes(),
         }
     }
 }

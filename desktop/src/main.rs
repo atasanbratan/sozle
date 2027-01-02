@@ -14,6 +14,7 @@ mod pages;
 mod pill;
 mod raster;
 mod trigger;
+mod update;
 
 use dictation::{Done, Job};
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState, hotkey::HotKey};
@@ -23,6 +24,7 @@ use pages::{Action, Page, Pages, Status};
 use pill::{Pill, Says};
 use sozle_core::tr::{self, fill, t};
 use sozle_core::{Mode, Settings, Store, Theme, packs};
+use std::path::PathBuf;
 use std::sync::mpsc::{Sender, channel};
 use std::time::Instant;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem};
@@ -43,6 +45,12 @@ pub enum Event {
     Done(Done),
     Downloading { done: u64, of: u64 },
     Downloaded(Result<(), String>),
+    /// Is there a new version?
+    Looked(Result<Option<update::Release>, String>),
+    Update,
+    Updating(u64, u64),
+    /// The new version is in place: start it from here.
+    Updated(Result<PathBuf, String>),
     Access(accesskit_winit::Event),
 }
 
@@ -73,6 +81,8 @@ struct App {
     status: Status,
     /// To do once everything is up.
     first: Option<Command>,
+    /// The new version to start when no dictation runs.
+    restart: Option<PathBuf>,
 }
 
 const ESC: HotKey = HotKey { mods: global_hotkey::hotkey::Modifiers::empty(), key: global_hotkey::hotkey::Code::Escape, id: 0, repeat: false };
@@ -112,9 +122,7 @@ impl App {
         let other = old.app_lang != self.settings.app_lang;
         if other {
             speak(&self.settings);
-            if let Some(t) = &self.tray {
-                t.set_menu(Some(tray_menu()));
-            }
+            self.tray_menu();
         }
         if other || old.shortcut != self.settings.shortcut {
             self.bind(); // says what is wrong in the new language
@@ -278,11 +286,32 @@ impl App {
         }
     }
 
+    fn update(&mut self) {
+        let send = self.sender();
+        let u = &mut self.status.update;
+        if let (Some(r), None) = (&u.new, u.getting) {
+            self.status.trouble = None;
+            u.getting = r.installs().then_some((0, 0));
+            update::start(r, send);
+        }
+    }
+
+    fn tray_menu(&self) {
+        if let Some(t) = &self.tray {
+            t.set_menu(Some(tray_menu(self.status.update.new.as_ref())));
+        }
+    }
+
     fn act(&mut self, a: Action) {
         match a {
             Action::Save(s) => self.save(s),
             Action::Capture(true) => self.unbind(),
             Action::Capture(false) => self.bind(),
+            Action::Look => {
+                (self.status.update.looking, self.status.update.says) = (true, None);
+                update::ask(self.sender());
+            }
+            Action::Update => self.update(),
             Action::Retry(id) => {
                 if matches!(self.state, State::Idle) && self.jobs.send(Job::Retry(id)).is_ok() {
                     self.status.writing = Some(id);
@@ -301,7 +330,7 @@ impl ApplicationHandler<Event> for App {
         self.keys = GlobalHotKeyManager::new().ok();
         self.bind();
         // some Linux desktops have no tray: the window and the shortcut still work
-        self.tray = TrayIconBuilder::new().with_menu(tray_menu()).with_menu_on_left_click(false).with_tooltip("sözle").with_icon(Icon::from_rgba(logo::icon(32, false), 32, 32).unwrap()).build().ok();
+        self.tray = TrayIconBuilder::new().with_menu(tray_menu(None)).with_menu_on_left_click(false).with_tooltip("sözle").with_icon(Icon::from_rgba(logo::icon(32, false), 32, 32).unwrap()).build().ok();
         if !self.store.missing().is_empty() {
             download::start(&self.store, self.sender());
         }
@@ -342,6 +371,24 @@ impl ApplicationHandler<Event> for App {
                     p.refresh();
                 }
             }
+            Event::Looked(r) => {
+                let u = &mut self.status.update;
+                u.looking = false;
+                match r {
+                    Ok(new) => {
+                        u.says = new.is_none().then(|| t("This is the newest version").into());
+                        if u.getting.is_none() && u.new != new {
+                            u.new = new;
+                            self.tray_menu();
+                        }
+                    }
+                    Err(e) => u.says = Some(e),
+                }
+            }
+            Event::Update => self.update(),
+            Event::Updating(done, of) => self.status.update.getting = Some((done, of)),
+            Event::Updated(Ok(exe)) => self.restart = Some(exe),
+            Event::Updated(Err(e)) => (self.status.update.getting, self.status.trouble) = (None, Some(e)),
             Event::Access(a) => {
                 if let Some((g, _)) = self.window.as_mut().filter(|(g, _)| g.window.id() == a.window_id) {
                     g.accessibility(a.window_event);
@@ -375,6 +422,14 @@ impl ApplicationHandler<Event> for App {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        if matches!(self.state, State::Idle)
+            && let Some(exe) = self.restart.take()
+        {
+            match std::process::Command::new(exe).arg(UPDATED).spawn() {
+                Ok(_) => return event_loop.exit(),
+                Err(e) => self.status.trouble = Some(e.to_string()),
+            }
+        }
         let now = Instant::now();
         let theme = match self.settings.theme {
             Theme::System => egui::ThemePreference::System,
@@ -421,8 +476,11 @@ fn speak(s: &Settings) {
     if s.app_lang.is_empty() { tr::set(os::languages()) } else { tr::set([&s.app_lang]) }
 }
 
-fn tray_menu() -> Box<Menu> {
+fn tray_menu(new: Option<&update::Release>) -> Box<Menu> {
     let menu = Menu::new();
+    if let Some(r) = new {
+        let _ = menu.append(&MenuItem::with_id("update", fill(t("Update to {}"), &[&r.version]), true, None));
+    }
     let _ = menu.append_items(&[&MenuItem::with_id("show", t("Open sözle"), true, None), &MenuItem::with_id("quit", t("Quit"), true, None)]);
     Box::new(menu)
 }
@@ -451,7 +509,13 @@ fn run(store: Store, first: Option<Command>) -> Result<(), String> {
     }));
     MenuEvent::set_event_handler(Some(std::sync::Arc::new({
         let send = send.clone();
-        move |e: MenuEvent| send(Event::Command(if e.id.as_ref() == "quit" { Command::Quit } else { Command::Show }))
+        move |e: MenuEvent| {
+            send(match e.id.as_ref() {
+                "quit" => Event::Command(Command::Quit),
+                "update" => Event::Update,
+                _ => Event::Command(Command::Show),
+            })
+        }
     })));
     TrayIconEvent::set_event_handler(Some({
         let send = send.clone();
@@ -461,6 +525,7 @@ fn run(store: Store, first: Option<Command>) -> Result<(), String> {
             }
         }
     }));
+    update::watch(store.clone(), send.clone());
     if let Err(e) = instance::listen(&store.dir, send.clone()) {
         eprintln!("The command line will not reach this app: {e}");
     }
@@ -481,18 +546,22 @@ fn run(store: Store, first: Option<Command>) -> Result<(), String> {
         pill: None,
         status,
         first,
+        restart: None,
     };
     event_loop.run_app(&mut app).map_err(|e| text(&e))
 }
+
+/// How an update starts the new version: the old one may need a moment to end.
+const UPDATED: &str = "--updated";
 
 fn start() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let dir = std::env::var_os("SOZLE_DIR").map_or_else(os::data_dir, Into::into);
     let store = Store::open(dir)?;
-    let hidden = args == ["--hidden"];
+    let (hidden, updated) = (args == ["--hidden"], args == [UPDATED]);
     let named = args.first().filter(|_| args.len() == 1).and_then(|a| instance::COMMANDS.iter().find(|(n, _)| n == a));
     let (name, command) = named.copied().unwrap_or(("show", Command::Show));
-    if named.is_none() && !hidden {
+    if named.is_none() && !hidden && !updated {
         os::attach_console();
         if let Some(r) = cli::run(&store, &args) {
             print!("{}", r?);
@@ -500,7 +569,15 @@ fn start() -> Result<(), String> {
         }
     }
     // hidden is how the system starts it: then nothing should open
-    let Some(_alone) = instance::claim(&store.dir)? else {
+    let mut alone = instance::claim(&store.dir)?;
+    for _ in 0..if updated { 100 } else { 0 } {
+        if alone.is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        alone = instance::claim(&store.dir)?;
+    }
+    let Some(_alone) = alone else {
         return if hidden || instance::tell(&store.dir, name) { Ok(()) } else { Err("sözle runs, but does not answer".into()) };
     };
     match command {

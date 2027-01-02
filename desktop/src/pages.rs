@@ -1,7 +1,7 @@
 //! The main window: history, words, languages and settings.
 
 use crate::look::{Look, bold, choice, dim, heading, logo, look, primary, ring, switch};
-use crate::{mic, os};
+use crate::{mic, os, update};
 use egui::{Align, Align2, Button, Color32, FontId, Layout, Margin, Painter, Pos2, Rect, RichText, ScrollArea, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 use sozle_core::packs::{self, LANGUAGES};
 use sozle_core::store::now;
@@ -21,6 +21,9 @@ pub enum Action {
     Save(Settings),
     /// The next key pressed is the new shortcut: let go of the old one meanwhile.
     Capture(bool),
+    /// Look for a new version.
+    Look,
+    Update,
     Retry(u64),
 }
 
@@ -34,6 +37,7 @@ pub struct Status {
     pub trouble: Option<String>,
     /// The shortcut does not work: why.
     pub shortcut: Option<String>,
+    pub update: update::State,
 }
 
 /// Entries on the page at first, and with every "Show more".
@@ -189,7 +193,12 @@ impl Pages {
                 });
                 dim(ui, t("Shortcut"));
             }
-            if let Some((done, of)) = status.download {
+            if let (Some(r), None) = (&status.update.new, status.update.getting)
+                && primary(ui, &fill(t("Update to {}"), &[&r.version]))
+            {
+                act = Some(Action::Update);
+            }
+            if let Some((done, of)) = status.download.or(status.update.getting) {
                 ui.add(egui::ProgressBar::new(done as f32 / of.max(1) as f32).desired_height(6.0).fill(l.accent));
                 dim(ui, fill(t("Downloading, {} of {}"), &[&mb(done), &mb(of)]));
             }
@@ -609,8 +618,30 @@ impl Pages {
             row(ui, l, t("Look"), "", |ui| {
                 choice(ui, &mut s.theme, &[(Theme::System, t("System")), (Theme::Light, t("Light")), (Theme::Dark, t("Dark"))]);
             });
+            group(ui, t("Updates"));
+            row(ui, l, t("Look for new versions"), t("Asks GitHub once a day"), |ui| {
+                switch(ui, &mut s.updates, t("Look for new versions"));
+            });
+            let u = &status.update;
+            let says = match (&u.says, u.getting, &u.new) {
+                _ if u.looking => t("Looking…").into(),
+                (Some(why), ..) => why.clone(),
+                (_, Some((done, of)), _) => fill(t("Downloading, {} of {}"), &[&mb(done), &mb(of)]),
+                (_, _, Some(r)) if r.installs() => t("sözle starts again by itself afterwards").into(),
+                (_, _, Some(_)) => t("Opens the download page").into(),
+                _ => String::new(),
+            };
+            row(ui, l, &fill(t("Version {}"), &[&env!("CARGO_PKG_VERSION")]), &says, |ui| {
+                if let Some(r) = &u.new {
+                    if u.getting.is_none() && primary(ui, &fill(t("Update to {}"), &[&r.version])) {
+                        act.push(Action::Update);
+                    }
+                } else if !u.looking && ui.button(t("Look now")).clicked() {
+                    act.push(Action::Look);
+                }
+            });
             ui.add_space(4.0);
-            dim(ui, fill(t("sözle {}. Speech recognition by TinyASR (Telegram), on this computer only."), &[&env!("CARGO_PKG_VERSION")]));
+            dim(ui, t("Speech recognition by TinyASR (Telegram), on this computer only."));
         });
         if s != self.settings {
             self.settings = s.clone();

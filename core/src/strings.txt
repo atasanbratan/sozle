@@ -510,9 +510,9 @@ Dark
 Тёмная
 Garaňky
 
-sözle {}. Speech recognition by TinyASR (Telegram), on this computer only.
-sözle {}. Распознавание речи: TinyASR (Telegram), только на этом компьютере.
-sözle {}. Sesi tanaýan: TinyASR (Telegram), diňe şu kompýuterde.
+Speech recognition by TinyASR (Telegram), on this computer only.
+Распознавание речи: TinyASR (Telegram), только на этом компьютере.
+Sesi tanaýan: TinyASR (Telegram), diňe şu kompýuterde.
 
 Only on this computer.
 Только на этом компьютере.
@@ -917,3 +917,55 @@ Uzbek
 Vietnamese
 Вьетнамский
 Wýetnam
+
+Updates
+Обновления
+Täzelenmeler
+
+Look for new versions
+Искать новые версии
+Täze wersiýalary gözle
+
+Asks GitHub once a day
+Раз в день спрашивает у GitHub
+Günde bir gezek GitHub-dan soraýar
+
+Version {}
+Версия {}
+Wersiýa {}
+
+Looking…
+Проверка…
+Barlanýar…
+
+Look now
+Проверить
+Barla
+
+This is the newest version
+Это самая новая версия
+Bu iň täze wersiýa
+
+Update to {}
+Обновить до {}
+{} wersiýa täzele
+
+sözle starts again by itself afterwards
+Потом sözle сам запустится заново
+Soňra sözle özi täzeden açylýar
+
+Opens the download page
+Откроется страница загрузки
+Ýükleme sahypasy açylýar
+
+Could not reach GitHub. Is the internet connected?
+Не удалось связаться с GitHub. Есть ли интернет?
+GitHub bilen baglanyşyp bolmady. Internet barmy?
+
+Could not update: {}
+Не удалось обновить: {}
+Täzeläp bolmady: {}
+
+The new version does not start
+Новая версия не запускается
+Täze wersiýa açylmaýar

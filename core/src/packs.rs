@@ -136,8 +136,7 @@ impl Pack {
         let (gz, file) = (self.download(dir), folder(dir).join(self.file));
         let bytes = std::fs::read(&gz).map_err(|e| fill(t("Download not found: {}"), &[&e]))?;
         let _ = std::fs::remove_file(&gz);
-        let hash: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
-        if hash != self.sha256 {
+        if sha256(&bytes) != self.sha256 {
             return Err(t("The download is damaged. Please try again").into());
         }
         let out = gunzip(&bytes).ok_or(t("The download cannot be unpacked"))?;
@@ -151,6 +150,10 @@ impl Pack {
         };
         write().map_err(|e| fill(t("Could not save the language: {}"), &[&e]))
     }
+}
+
+pub fn sha256(bytes: &[u8]) -> String {
+    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// A gzip file with no optional fields except a name, which is what the hash-checked files are.
