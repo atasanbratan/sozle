@@ -43,7 +43,7 @@ pub struct Pages {
     store: Store,
     pub page: Page,
     settings: Settings,
-    /// The languages shown on top: those in use when the page opened, so that none jumps away from under the mouse. At first, the system's.
+    /// The languages shown on top: those in use, also when just turned off, so that none jumps away from under the mouse. At first, the system's.
     first: Vec<String>,
     history: Vec<Entry>,
     words: Vec<Word>,
@@ -486,43 +486,52 @@ impl Pages {
         ui.add_space(4.0);
         let find = self.find.trim().to_lowercase();
         let chosen = |s: &Settings, code: &str| s.langs.iter().any(|x| x == code);
-        let mut all: Vec<_> = LANGUAGES.iter().zip(&self.sizes).filter(|((c, e, n), _)| *c == find || e.to_lowercase().contains(&find) || t(e).to_lowercase().contains(&find) || n.to_lowercase().contains(&find)).collect();
-        all.sort_by_key(|(x, _)| !self.first.iter().any(|f| f == x.0));
+        let all: Vec<_> = LANGUAGES.iter().zip(&self.sizes).filter(|((c, e, n), _)| *c == find || e.to_lowercase().contains(&find) || t(e).to_lowercase().contains(&find) || n.to_lowercase().contains(&find)).collect();
         let mut changed = false;
         if all.is_empty() {
             return self.nothing(ui, t("No language found"));
         }
-        ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-            for ((code, english, native), size) in all {
-                card(ui, l, |ui| {
-                    ui.horizontal(|ui| {
-                        // fonts for other alphabets are only loaded for languages in use
-                        let font = egui::TextStyle::Body.resolve(ui.style());
-                        let readable = ui.fonts_mut(|f| f.has_glyphs(&font, native));
-                        let name = t(english);
-                        ui.label(if readable { native } else { name });
-                        if readable && *native != name {
-                            dim(ui, name);
-                        }
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            let mut on = chosen(&self.settings, code);
-                            if switch(ui, &mut on, name) {
-                                self.settings.langs.retain(|x| x != code);
-                                if on {
-                                    self.settings.langs.push(code.to_string());
+        let (top, rest): (Vec<_>, Vec<_>) = all.into_iter().partition(|(x, _)| self.first.iter().any(|f| f == x.0));
+        // those in use stay in sight however far the others are scrolled
+        let above = ScrollArea::vertical().id_salt("top").auto_shrink([false, true]).max_height(ui.available_height() / 2.0);
+        let wide = ui.available_width() - ui.spacing().scroll.allocated_width(); // the switches stand in one line
+        for (area, part) in [(above, top), (ScrollArea::vertical().auto_shrink(false), rest)] {
+            area.show(ui, |ui| {
+                ui.set_max_width(wide);
+                for ((code, english, native), size) in part {
+                    card(ui, l, |ui| {
+                        ui.horizontal(|ui| {
+                            // fonts for other alphabets are only loaded for languages in use
+                            let font = egui::TextStyle::Body.resolve(ui.style());
+                            let readable = ui.fonts_mut(|f| f.has_glyphs(&font, native));
+                            let name = t(english);
+                            ui.label(if readable { native } else { name });
+                            if readable && *native != name {
+                                dim(ui, name);
+                            }
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                let mut on = chosen(&self.settings, code);
+                                if switch(ui, &mut on, name) {
+                                    self.settings.langs.retain(|x| x != code);
+                                    if on {
+                                        self.settings.langs.push(code.to_string());
+                                        if !self.first.iter().any(|x| x == code) {
+                                            self.first.push(code.to_string());
+                                        }
+                                    }
+                                    changed = true;
                                 }
-                                changed = true;
-                            }
-                            if !on && *size > 0 {
-                                dim(ui, mb(*size));
-                            } else if on && packs::recognizer(&self.store.dir, code).is_none() {
-                                dim(ui, if status.download.is_some() { t("downloading") } else { t("not downloaded") });
-                            }
+                                if !on && *size > 0 {
+                                    dim(ui, mb(*size));
+                                } else if on && packs::recognizer(&self.store.dir, code).is_none() {
+                                    dim(ui, if status.download.is_some() { t("downloading") } else { t("not downloaded") });
+                                }
+                            });
                         });
                     });
-                });
-            }
-        });
+                }
+            });
+        }
         if changed {
             act.push(Action::Save(self.settings.clone()));
         }
