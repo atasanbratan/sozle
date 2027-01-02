@@ -531,6 +531,19 @@ impl Pages {
     fn settings(&mut self, ui: &mut Ui, l: &Look, status: &Status, act: &mut Vec<Action>) {
         self.title(ui, t("Settings"), "");
         let mut s = self.settings.clone();
+        if self.capturing {
+            let keys = ui.input_mut(|i| {
+                let keys = pressed(&i.events);
+                // or Space would press the button that waits for the keys
+                i.events.retain(|e| !matches!(e, egui::Event::Key { .. }));
+                keys
+            });
+            if let Some(keys) = keys {
+                self.capturing = false;
+                s.shortcut = keys.unwrap_or(s.shortcut);
+                act.push(Action::Capture(false));
+            }
+        }
         ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             group(ui, t("Dictation"));
             row(ui, l, t("Shortcut"), status.shortcut.as_deref().unwrap_or(t("Works in every app")), |ui| {
@@ -590,13 +603,6 @@ impl Pages {
             ui.add_space(4.0);
             dim(ui, fill(t("sözle {}. Speech recognition by TinyASR (Telegram), on this computer only."), &[&env!("CARGO_PKG_VERSION")]));
         });
-        if self.capturing
-            && let Some(keys) = ui.input(pressed)
-        {
-            self.capturing = false;
-            s.shortcut = keys.unwrap_or(s.shortcut);
-            act.push(Action::Capture(false));
-        }
         if s != self.settings {
             self.settings = s.clone();
             act.push(Action::Save(s));
@@ -605,11 +611,16 @@ impl Pages {
 }
 
 /// The keys pressed now, written like "Ctrl+Space". Some(None): Esc, or nothing that could be a shortcut.
-fn pressed(i: &egui::InputState) -> Option<Option<String>> {
-    i.events.iter().find_map(|e| match e {
+fn pressed(events: &[egui::Event]) -> Option<Option<String>> {
+    events.iter().find_map(|e| match e {
         egui::Event::Key { key, pressed: true, modifiers: m, .. } => {
             if *key == egui::Key::Escape {
                 return Some(None);
+            }
+            // Ctrl itself also comes as a key, and would be taken before the next one
+            use egui::Key::*;
+            if matches!(key, ControlLeft | ControlRight | AltLeft | AltRight | ShiftLeft | ShiftRight | SuperLeft | SuperRight) {
+                return None;
             }
             let mut keys = String::new();
             for (on, name) in [(m.ctrl, "Ctrl+"), (m.mac_cmd, "Cmd+"), (m.alt, "Alt+"), (m.shift, "Shift+")] {
@@ -731,4 +742,59 @@ pub fn ago(ms: u64) -> String {
         _ => (m / 1440, t("1 day ago"), t("{} days ago")),
     };
     if n == 1 { one.into() } else { fill(more, &[&n]) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Event, Key, Modifiers};
+
+    fn press(key: Key, modifiers: Modifiers) -> Event {
+        Event::Key { key, physical_key: Some(key), pressed: true, repeat: false, modifiers }
+    }
+
+    fn keys(events: Vec<Event>) -> Option<Option<String>> {
+        pressed(&events)
+    }
+
+    #[test]
+    fn a_shortcut_waits_for_the_key_after_ctrl() {
+        for (key, m) in [(Key::ControlLeft, Modifiers::CTRL), (Key::ControlRight, Modifiers::CTRL), (Key::AltLeft, Modifiers::ALT), (Key::ShiftLeft, Modifiers::SHIFT), (Key::ShiftLeft, Modifiers::CTRL | Modifiers::SHIFT)] {
+            assert_eq!(keys(vec![press(key, m)]), None, "{key:?}");
+        }
+        assert_eq!(keys(vec![press(Key::ControlLeft, Modifiers::CTRL), press(Key::Space, Modifiers::CTRL)]), Some(Some("Ctrl+Space".into())));
+        assert_eq!(keys(vec![press(Key::F9, Modifiers::NONE)]), Some(Some("F9".into())));
+        assert_eq!(keys(vec![press(Key::A, Modifiers::NONE)]), None);
+        assert_eq!(keys(vec![press(Key::Escape, Modifiers::NONE)]), Some(None));
+    }
+
+    #[test]
+    fn space_does_not_press_the_button_that_waits_for_the_keys() {
+        // a computer without fonts cannot draw the page
+        let Ok(fonts) = crate::gui::fonts(&[]) else { return };
+        let dir = std::env::temp_dir().join(format!("sozle-pages-{}", std::process::id()));
+        let mut p = Pages::new(Store::open(&dir).unwrap(), Some(Page::Settings));
+        let ctx = egui::Context::default();
+        ctx.set_fonts(fonts);
+        let frame = |p: &mut Pages, events| {
+            let input = egui::RawInput { focused: true, events, ..Default::default() };
+            ctx.run_ui(input, |ui| _ = p.ui(ui, &Status::default())).textures_delta.clear();
+        };
+        // the first button after the pages at the left
+        for _ in 0..20 {
+            frame(&mut p, vec![press(Key::Tab, Modifiers::NONE)]);
+            frame(&mut p, vec![press(Key::Enter, Modifiers::NONE)]);
+            if p.capturing {
+                break;
+            }
+            p.open(Page::Settings);
+        }
+        assert!(p.capturing);
+        frame(&mut p, vec![press(Key::ControlLeft, Modifiers::CTRL)]);
+        assert!(p.capturing);
+        frame(&mut p, vec![press(Key::Space, Modifiers::CTRL)]);
+        assert!(!p.capturing);
+        assert_eq!(p.settings.shortcut, "Ctrl+Space");
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

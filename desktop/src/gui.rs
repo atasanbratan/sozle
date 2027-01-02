@@ -130,7 +130,7 @@ impl Gui {
 }
 
 /// The system's own fonts: they look at home, and the program does not have to bring any.
-fn fonts(langs: &[String]) -> Result<FontDefinitions, String> {
+pub fn fonts(langs: &[String]) -> Result<FontDefinitions, String> {
     let mut f = FontDefinitions::empty();
     let (regular, bold) = (FontFamily::Proportional, FontFamily::Name("bold".into()));
     let (text, strong, more) = os::fonts(&[langs, &[tr::code().into()]].concat());
