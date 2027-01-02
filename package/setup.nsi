@@ -6,16 +6,20 @@ RequestExecutionLevel user
 Name "sözle"
 OutFile "${OUT}"
 InstallDir "$LOCALAPPDATA\Programs\sozle"
+InstallDirRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\sozle" "InstallLocation"
 BrandingText " "
 Icon "${ICON}"
 UninstallIcon "${ICON}"
 XPStyle on
-; no questions: it installs, and sözle opens
+; at the end sözle opens
 AutoCloseWindow true
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 
 !include LogicLib.nsh
+!include Sections.nsh
+Page components
+Page directory
 Page instfiles
 UninstPage uninstConfirm
 UninstPage instfiles
@@ -27,6 +31,14 @@ LangString busy ${LANG_ENGLISH} "sözle is still running. Please close it and tr
 LangString busy ${LANG_RUSSIAN} "sözle ещё работает. Закройте его и попробуйте снова."
 LangString data ${LANG_ENGLISH} "Also delete your texts, recordings, settings and languages?"
 LangString data ${LANG_RUSSIAN} "Удалить также ваши тексты, записи, настройки и языки?"
+
+LangString desktop ${LANG_ENGLISH} "Shortcut on the desktop"
+LangString desktop ${LANG_RUSSIAN} "Ярлык на рабочем столе"
+LangString autostart ${LANG_ENGLISH} "Start with Windows"
+LangString autostart ${LANG_RUSSIAN} "Запускать вместе с Windows"
+ComponentText "$(choose)" " " " "
+LangString choose ${LANG_ENGLISH} "sözle: speak instead of typing. You can change all this later."
+LangString choose ${LANG_RUSSIAN} "sözle: говорите вместо того, чтобы печатать. Всё это можно изменить позже."
 
 !define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
 !define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\sozle"
@@ -46,17 +58,13 @@ LangString data ${LANG_RUSSIAN} "Удалить также ваши тексты
   ${Loop}
 !macroend
 
-Section
+Section "sözle"
+  SectionIn RO
   SetOutPath "$INSTDIR"
   File "/oname=sozle.new" "${EXE}"
   !insertmacro remove "$INSTDIR\sozle.new"
   Rename "$INSTDIR\sozle.new" "$INSTDIR\sozle.exe"
   CreateShortcut "$SMPROGRAMS\sözle.lnk" "$INSTDIR\sozle.exe"
-  ; a copy that ran from elsewhere until now would still start with Windows
-  ReadRegStr $0 HKCU "${RUN}" "sozle"
-  ${If} $0 != ""
-    WriteRegStr HKCU "${RUN}" "sozle" '"$INSTDIR\sozle.exe" --hidden'
-  ${EndIf}
   WriteUninstaller "$INSTDIR\uninstall.exe"
   ; no version: sözle updates itself, and it would soon be wrong
   WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "sözle"
@@ -67,7 +75,31 @@ Section
   WriteRegStr HKCU "${UNINSTALL}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
   WriteRegDWORD HKCU "${UNINSTALL}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL}" "NoRepair" 1
+  ; here, and not in the two below: what is not chosen any more has to go
+  Delete "$DESKTOP\sözle.lnk"
+  DeleteRegValue HKCU "${RUN}" "sozle"
 SectionEnd
+
+Section "$(desktop)" DESK
+  CreateShortcut "$DESKTOP\sözle.lnk" "$INSTDIR\sozle.exe"
+SectionEnd
+
+Section /o "$(autostart)" START
+  WriteRegStr HKCU "${RUN}" "sozle" '"$INSTDIR\sozle.exe" --hidden'
+SectionEnd
+
+; Over an installed sözle the choices begin as they are now.
+Function .onInit
+  ReadRegStr $0 HKCU "${UNINSTALL}" "InstallLocation"
+  ${If} $0 != ""
+  ${AndIfNot} ${FileExists} "$DESKTOP\sözle.lnk"
+    !insertmacro UnselectSection ${DESK}
+  ${EndIf}
+  ReadRegStr $0 HKCU "${RUN}" "sozle"
+  ${If} $0 != ""
+    !insertmacro SelectSection ${START}
+  ${EndIf}
+FunctionEnd
 
 Function .onInstSuccess
   ${IfNot} ${Silent}
@@ -83,6 +115,7 @@ Section un.sozle
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\sözle.lnk"
+  Delete "$DESKTOP\sözle.lnk"
   ReadRegStr $0 HKCU "${RUN}" "sozle"
   ${If} $0 == '"$INSTDIR\sozle.exe" --hidden'
     DeleteRegValue HKCU "${RUN}" "sozle"
