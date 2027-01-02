@@ -12,6 +12,10 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Point
 import android.graphics.Rect
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -27,6 +31,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.animation.PathInterpolator
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.abs
@@ -35,7 +40,8 @@ import kotlin.math.hypot
 private const val HOLD_MS = 250L
 private const val MESSAGE_MS = 2500L
 private const val FADE_MS = 1500L
-private const val SLEEP_MS = 10 * 60_000L
+private const val SNOOZE_MS = 10 * 60_000L
+private const val STRONG = 2 * SensorManager.GRAVITY_EARTH
 
 /** A bubble above the keyboard, in every app: tap or hold it, speak, and the text goes into the open field. */
 class Bubble : AccessibilityService(), Dictation.Ui {
@@ -47,10 +53,11 @@ class Bubble : AccessibilityService(), Dictation.Ui {
     private lateinit var go: ImageButton
     private lateinit var spinner: View
     private lateinit var dictation: Dictation
-    /** Where the bubble is dropped to sleep: a moon, and what it does. */
-    private lateinit var bed: View
-    private lateinit var moon: View
-    private lateinit var bedText: TextView
+    /** Where the bubble is dropped to snooze: a moon, and what it does. */
+    private lateinit var dock: View
+    private lateinit var moon: ImageView
+    private lateinit var dockText: TextView
+    private val sensors by lazy { getSystemService(SensorManager::class.java) }
     private val place = overlay(0)
 
     private fun overlay(flags: Int) = WindowManager.LayoutParams(
@@ -61,7 +68,7 @@ class Bubble : AccessibilityService(), Dictation.Ui {
 
     private var shown = false
     private var holding = false
-    /** Under the finger, or on its way to a side or to sleep. */
+    /** Under the finger, or on its way to a side or to snooze. */
     private var moving = false
     private var gliding: ValueAnimator? = null
     private var keyboardHeight = 0
@@ -70,17 +77,17 @@ class Bubble : AccessibilityService(), Dictation.Ui {
     /** The field the words were spoken for. */
     private var target: AccessibilityNodeInfo? = null
     private val hideLabel = Runnable { label.visibility = View.GONE; fade(out = true); update() }
-    private val hideMoon = Runnable { bed.animate().alpha(0f).setDuration(150).withEndAction { bed.visibility = View.GONE } }
+    private val hideDock = Runnable { dock.animate().alpha(0f).setDuration(150).withEndAction { dock.visibility = View.GONE } }
 
     override fun onServiceConnected() {
         wm = getSystemService(WindowManager::class.java)
         lift = prefs(this).getInt("bubble_lift", dp(72))
-        bed = View.inflate(ContextThemeWrapper(this, R.style.App), R.layout.bed, null)
-        moon = bed.findViewById(R.id.moon)
-        bedText = bed.findViewById(R.id.bed_text)
-        bed.visibility = View.GONE
+        dock = View.inflate(ContextThemeWrapper(this, R.style.App), R.layout.dock, null)
+        moon = dock.findViewById(R.id.moon)
+        dockText = dock.findViewById(R.id.dock_text)
+        dock.visibility = View.GONE
         // always there, though hidden: of two windows the later one is on top, and that has to be the bubble
-        wm.addView(bed, overlay(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = dp(48) })
+        wm.addView(dock, overlay(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = dp(48) })
         build()
         update()
     }
@@ -108,7 +115,8 @@ class Bubble : AccessibilityService(), Dictation.Ui {
             gliding?.cancel()
             root.removeCallbacks(hideLabel)
             if (shown) wm.removeView(root)
-            wm.removeView(bed)
+            wm.removeView(dock)
+            sensors.unregisterListener(shake)
         }
         super.onDestroy()
     }
@@ -128,7 +136,8 @@ class Bubble : AccessibilityService(), Dictation.Ui {
             val height = screen().y
             keyboardHeight = (height - Rect().also(keyboard::getBoundsInScreen).top).coerceIn(0, height * 2 / 3)
         }
-        val awake = SystemClock.elapsedRealtime() >= asleepUntil
+        val awake = SystemClock.elapsedRealtime() >= snoozedUntil
+        if (awake) sensors.unregisterListener(shake)
         val show = moving || dictation.busy || label.visibility == View.VISIBLE || awake && keyboard != null && focusedField() != null
         val y = restingY()
         if (show && !shown) {
@@ -286,22 +295,23 @@ class Bubble : AccessibilityService(), Dictation.Ui {
         }
     }
 
-    private fun showMoon() {
-        bed.removeCallbacks(hideMoon)
-        bedText.text = root.context.getString(R.string.sleep_here)
-        bed.animate().cancel()
-        if (bed.visibility != View.VISIBLE) bed.alpha = 0f
-        bed.visibility = View.VISIBLE
-        bed.animate().alpha(1f).setDuration(150).withEndAction(null)
+    private fun showDock(text: Int, icon: Int = R.drawable.moon) {
+        dock.removeCallbacks(hideDock)
+        dockText.text = root.context.getString(text)
+        moon.setImageResource(icon)
+        dock.animate().cancel()
+        if (dock.visibility != View.VISIBLE) dock.alpha = 0f
+        dock.visibility = View.VISIBLE
+        dock.animate().alpha(1f).setDuration(150).withEndAction(null)
         big(false)
     }
 
     private fun big(on: Boolean) { moon.animate().scaleX(if (on) 1.25f else 1f).scaleY(if (on) 1.25f else 1f).setDuration(150) }
 
-    /** The finger let go: to sleep over the moon, otherwise to the nearer side. */
+    /** The finger let go: to snooze over the moon, otherwise to the nearer side. */
     private fun drop() {
-        if (overMoon()) return sleep()
-        hideMoon.run()
+        if (overMoon()) return snooze()
+        hideDock.run()
         val left = middle(go).x < screen().x / 2
         if (left != onLeft) {
             place.x = screen().x - root.width - place.x // the same spot, seen from the other side
@@ -313,20 +323,48 @@ class Bubble : AccessibilityService(), Dictation.Ui {
         glide(0, restingY()) { fade(out = true) }
     }
 
-    private fun sleep() {
+    /** Three strong moves, each soon after the last: a phone that is dropped or put down makes only one or two. */
+    private val shake = object : SensorEventListener {
+        private var moves = 0
+        private var last = 0L
+
+        override fun onSensorChanged(e: SensorEvent) {
+            val (x, y, z) = e.values
+            val now = e.timestamp / 1_000_000
+            val since = now - last
+            if (x * x + y * y + z * z < STRONG * STRONG || since < 120) return
+            moves = if (since < 600) moves + 1 else 1
+            last = now
+            if (moves < 3) return
+            moves = 0
+            snoozedUntil = 0
+            buzz(dock)
+            update()
+            if (!shown) tell(R.string.bubble_back, R.drawable.face) // no keyboard is open to show it
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {}
+    }
+
+    /** A message where the moon was. */
+    private fun tell(text: Int, icon: Int) {
+        showDock(text, icon)
+        dock.postDelayed(hideDock, 2 * MESSAGE_MS) // two lines to read
+    }
+
+    private fun snooze() {
         val (b, m) = middle(go) to middle(moon)
         go.isEnabled = false // nothing catches it any more
         buzz(root)
         glide(place.x + (m.x - b.x) * if (onLeft) 1 else -1, place.y + b.y - m.y, { go.scaleX = 1 - it; go.scaleY = 1 - it }) {
-            asleepUntil = SystemClock.elapsedRealtime() + SLEEP_MS
-            bed.postDelayed(::update, SLEEP_MS)
-            big(false)
-            bedText.text = root.context.getString(R.string.sleeping)
-            bed.postDelayed(hideMoon, 2 * MESSAGE_MS) // two lines to read
+            snoozedUntil = SystemClock.elapsedRealtime() + SNOOZE_MS
+            dock.postDelayed(::update, SNOOZE_MS)
+            sensors.registerListener(shake, sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), SensorManager.SENSOR_DELAY_GAME)
+            tell(R.string.snoozed, R.drawable.moon)
         }
     }
 
-    /** Tap: start, and tap again to finish. Hold: speak until released. Drag: to either side, up or down, or to sleep. */
+    /** Tap: start, and tap again to finish. Hold: speak until released. Drag: to either side, up or down, or to snooze. */
     private inner class Touch : View.OnTouchListener {
         private var downX = 0f
         private var downY = 0f
@@ -361,7 +399,7 @@ class Bubble : AccessibilityService(), Dictation.Ui {
                             over = false
                             root.removeCallbacks(hideLabel)
                             label.visibility = View.GONE
-                            showMoon()
+                            showDock(R.string.snooze_here)
                         }
                         val room = screen()
                         move(
@@ -392,8 +430,8 @@ class Bubble : AccessibilityService(), Dictation.Ui {
     }
 
     companion object {
-        /** In [SystemClock.elapsedRealtime]. Opening the app ends the sleep. */
-        var asleepUntil = 0L
+        /** In [SystemClock.elapsedRealtime]. Shaking the phone ends it, or opening the app. */
+        var snoozedUntil = 0L
     }
 }
 

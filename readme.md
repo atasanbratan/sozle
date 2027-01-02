@@ -27,7 +27,8 @@ choose, and by the computer app to ask GitHub once a day for a new version, whic
 | Android 10+ | one APK: `arm64-v8a` for nearly all phones, `armeabi-v7a` for old 32-bit ones, `x86_64` for emulators |
 
 On the phone there are three ways to dictate: a **bubble** above your normal keyboard in every app (tap it and speak, or
-hold it while you speak, drag it to either side, or onto the moon to hide it for 10 minutes), a **voice keyboard**, and the **app itself**.
+hold it while you speak, drag it to either side, or onto the moon to snooze it for 10 minutes; shaking
+the phone brings it back), a **voice keyboard**, and the **app itself**.
 
 ## How it is built
 

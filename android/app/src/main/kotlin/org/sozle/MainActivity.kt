@@ -130,7 +130,7 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
-        Bubble.asleepUntil = 0
+        Bubble.snoozedUntil = 0
         Downloads.onChange.add(refresh)
         refresh()
     }

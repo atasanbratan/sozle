@@ -12,8 +12,8 @@ android {
         minSdk = 29
         // shortcut: from 35 on Android draws apps behind the system bars, which is untested here; raise it (Google Play needs it) after checking on Android 15+
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.2.2"
+        versionCode = 5
+        versionName = "0.2.3"
     }
     // one APK per processor type: phones are arm64-v8a, old 32-bit ones armeabi-v7a, emulators x86_64
     splits.abi { isEnable = true; reset(); include(*abis.keys.toTypedArray()) }
