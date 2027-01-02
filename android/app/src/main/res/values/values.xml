@@ -22,7 +22,7 @@
     <string name="clear_ask">Clear this draft? What you dictated stays in the history.</string>
     <string name="keyboard">Use as a keyboard in other apps</string>
     <string name="bubble">Voice bubble in other apps</string>
-    <string name="bubble_how">A small bubble appears beside the keyboard whenever you can type. Tap it and speak, or hold it while you speak.\n\nTo turn it on, choose sözle in Accessibility settings. Android asks for this because the app has to see which text field is open and put your words into it. It uses the field only for that. Nothing is sent anywhere.\n\nIf Android says \"Restricted setting\": tap App info here, then the three dots at the top, then \"Allow restricted settings\", and try again.</string>
+    <string name="bubble_how">A small bubble appears beside the keyboard whenever you can type. Tap it and speak, or hold it while you speak. Drag it to either side, or onto the moon to hide it for 10 minutes.\n\nTo turn it on, choose sözle in Accessibility settings. Android asks for this because the app has to see which text field is open and put your words into it. It uses the field only for that. Nothing is sent anywhere.\n\nIf Android says \"Restricted setting\": tap App info here, then the three dots at the top, then \"Allow restricted settings\", and try again.</string>
     <string name="bubble_open">Open settings</string>
     <string name="bubble_blocked">App info</string>
     <string name="bubble_about">Shows a bubble beside the keyboard: tap it and speak, and your words are typed into the open text field. Speech is recognized on this phone and never sent anywhere.</string>
@@ -31,6 +31,8 @@
     <string name="bubble_start">Dictate</string>
     <string name="bubble_done">Finish and type</string>
     <string name="bubble_cancel">Cancel dictation</string>
+    <string name="sleep_here">Drop here to sleep for 10 minutes</string>
+    <string name="sleeping">Asleep for 10 minutes. Open sözle to wake it sooner.</string>
     <string name="switch_keyboard">Switch keyboard</string>
     <string name="space">Space</string>
     <string name="delete">Delete</string>

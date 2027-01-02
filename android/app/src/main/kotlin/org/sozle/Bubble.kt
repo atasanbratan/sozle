@@ -1,6 +1,7 @@
 package org.sozle
 
 import android.accessibilityservice.AccessibilityService
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -13,6 +14,7 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.ContextThemeWrapper
 import android.view.Gravity
@@ -23,12 +25,17 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import android.view.animation.PathInterpolator
 import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.abs
+import kotlin.math.hypot
 
 private const val HOLD_MS = 250L
 private const val MESSAGE_MS = 2500L
+private const val FADE_MS = 1500L
+private const val SLEEP_MS = 10 * 60_000L
 
 /** A bubble above the keyboard, in every app: tap or hold it, speak, and the text goes into the open field. */
 class Bubble : AccessibilityService(), Dictation.Ui {
@@ -40,23 +47,40 @@ class Bubble : AccessibilityService(), Dictation.Ui {
     private lateinit var go: ImageButton
     private lateinit var spinner: View
     private lateinit var dictation: Dictation
-    private val place = WindowManager.LayoutParams(
+    /** Where the bubble is dropped to sleep: a moon, and what it does. */
+    private lateinit var bed: View
+    private lateinit var moon: View
+    private lateinit var bedText: TextView
+    private val place = overlay(0)
+
+    private fun overlay(flags: Int) = WindowManager.LayoutParams(
         WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or flags,
         PixelFormat.TRANSLUCENT,
-    ).apply { gravity = Gravity.BOTTOM or Gravity.END }
+    )
+
     private var shown = false
     private var holding = false
+    /** Under the finger, or on its way to a side or to sleep. */
+    private var moving = false
+    private var gliding: ValueAnimator? = null
     private var keyboardHeight = 0
     /** How far above the keyboard: room for a chat's message box, or where the user dragged it. */
     private var lift = 0
     /** The field the words were spoken for. */
     private var target: AccessibilityNodeInfo? = null
-    private val hideLabel = Runnable { label.visibility = View.GONE; update() }
+    private val hideLabel = Runnable { label.visibility = View.GONE; fade(out = true); update() }
+    private val hideMoon = Runnable { bed.animate().alpha(0f).setDuration(150).withEndAction { bed.visibility = View.GONE } }
 
     override fun onServiceConnected() {
         wm = getSystemService(WindowManager::class.java)
         lift = prefs(this).getInt("bubble_lift", dp(72))
+        bed = View.inflate(ContextThemeWrapper(this, R.style.App), R.layout.bed, null)
+        moon = bed.findViewById(R.id.moon)
+        bedText = bed.findViewById(R.id.bed_text)
+        bed.visibility = View.GONE
+        // always there, though hidden: of two windows the later one is on top, and that has to be the bubble
+        wm.addView(bed, overlay(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = dp(48) })
         build()
         update()
     }
@@ -72,6 +96,7 @@ class Bubble : AccessibilityService(), Dictation.Ui {
         cancel.setOnClickListener { dictation.cancel() }
         go.setOnClickListener { if (dictation.busy) dictation.stop() else start() }
         go.setOnTouchListener(Touch())
+        side(prefs(this).getBoolean("bubble_left", false))
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) = update()
@@ -80,8 +105,10 @@ class Bubble : AccessibilityService(), Dictation.Ui {
     override fun onDestroy() {
         if (::root.isInitialized) {
             dictation.cancel()
+            gliding?.cancel()
             root.removeCallbacks(hideLabel)
             if (shown) wm.removeView(root)
+            wm.removeView(bed)
         }
         super.onDestroy()
     }
@@ -90,28 +117,35 @@ class Bubble : AccessibilityService(), Dictation.Ui {
 
     private fun focusedField() = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable && !it.isPassword }
 
+    /** Above the keyboard, and never above the screen, which may have been turned since. */
+    private fun restingY() = keyboardHeight + lift.coerceIn(0, (screen().y - keyboardHeight - dp(120)).coerceAtLeast(0))
+
     /** Shown while the keyboard is open on a text field, and until a dictation or message is over. */
     private fun update() {
         if (!::root.isInitialized) return
         val keyboard = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
         if (keyboard != null) {
-            val screen = Point().also { @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(it) }
-            keyboardHeight = (screen.y - Rect().also(keyboard::getBoundsInScreen).top).coerceIn(0, screen.y * 2 / 3)
+            val height = screen().y
+            keyboardHeight = (height - Rect().also(keyboard::getBoundsInScreen).top).coerceIn(0, height * 2 / 3)
         }
-        val show = dictation.busy || label.visibility == View.VISIBLE || keyboard != null && focusedField() != null
-        val y = keyboardHeight + lift
+        val awake = SystemClock.elapsedRealtime() >= asleepUntil
+        val show = moving || dictation.busy || label.visibility == View.VISIBLE || awake && keyboard != null && focusedField() != null
+        val y = restingY()
         if (show && !shown) {
             // this service outlives a change of the language
             if (root.context.getString(R.string.code) != speaking(this).getString(R.string.code)) build()
+            place.x = 0
             place.y = y
+            go.isEnabled = true
+            go.scaleX = 1f
+            go.scaleY = 1f
             wm.addView(root, place)
+            root.alpha = 1f
+            fade(out = true)
             dictation.warmUp()
         } else if (!show && shown) {
             wm.removeView(root)
-        } else if (show && place.y != y) {
-            place.y = y
-            wm.updateViewLayout(root, place)
-        }
+        } else if (show && !moving && place.y != y) move(0, y)
         shown = show
     }
 
@@ -124,6 +158,7 @@ class Bubble : AccessibilityService(), Dictation.Ui {
     override fun listening() {
         root.removeCallbacks(hideLabel)
         label.visibility = View.GONE
+        fade(out = false)
         wave.clear()
         show(working = true, icon = if (holding) R.drawable.face else R.drawable.check, description = R.string.bubble_done, strong = true)
         if (holding) cancel.visibility = View.GONE // the finger is on the bubble: letting go finishes
@@ -155,7 +190,7 @@ class Bubble : AccessibilityService(), Dictation.Ui {
         target = null
         label.text = message
         label.visibility = if (message == null) View.GONE else View.VISIBLE
-        if (message != null) root.postDelayed(hideLabel, MESSAGE_MS)
+        if (message != null) root.postDelayed(hideLabel, MESSAGE_MS) else fade(out = true)
         update()
     }
 
@@ -197,11 +232,107 @@ class Bubble : AccessibilityService(), Dictation.Ui {
         return true
     }
 
-    /** Tap: start, and tap again to finish. Hold: speak until released. Drag: move up or down. */
+    /** Full while it is used; afterwards half see-through, so that it hides little of the app. */
+    private fun fade(out: Boolean) {
+        root.animate().alpha(if (out) .5f else 1f).setStartDelay(if (out) FADE_MS else 0).setDuration(200)
+    }
+
+    /** The side it stands at. Its buttons open towards the middle, so that the bubble stays under the finger. */
+    private fun side(left: Boolean) {
+        val side = if (left) Gravity.LEFT else Gravity.RIGHT
+        place.gravity = Gravity.BOTTOM or side
+        (root as LinearLayout).gravity = side
+        val row = cancel.parent as LinearLayout
+        row.removeView(cancel)
+        row.removeView(wave)
+        row.addView(wave, if (left) 1 else 0)
+        row.addView(cancel, if (left) 2 else 0)
+    }
+
+    private val onLeft get() = place.gravity and Gravity.LEFT == Gravity.LEFT
+
+    private fun screen() = Point().also { @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(it) }
+
+    /** The middle of a view on the screen. */
+    private fun middle(v: View): Point {
+        val at = IntArray(2).also(v::getLocationOnScreen)
+        return Point(at[0] + (v.width * v.scaleX / 2).toInt(), at[1] + (v.height * v.scaleY / 2).toInt())
+    }
+
+    private fun overMoon() = middle(go).let { b -> middle(moon).let { m -> hypot((b.x - m.x).toFloat(), (b.y - m.y).toFloat()) } } < dp(64)
+
+    private fun move(x: Int, y: Int) {
+        place.x = x
+        place.y = y
+        wm.updateViewLayout(root, place)
+    }
+
+    private fun glide(x: Int, y: Int, step: (Float) -> Unit = {}, end: () -> Unit) {
+        val (fromX, fromY) = place.x to place.y
+        gliding = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 300
+            interpolator = PathInterpolator(.2f, .8f, .2f, 1f)
+            addUpdateListener {
+                val t = it.animatedFraction
+                step(t)
+                move(fromX + ((x - fromX) * t).toInt(), fromY + ((y - fromY) * t).toInt())
+                if (t == 1f) { // not reached when a finger catches it on its way
+                    moving = false
+                    end()
+                    update()
+                }
+            }
+            start()
+        }
+    }
+
+    private fun showMoon() {
+        bed.removeCallbacks(hideMoon)
+        bedText.text = root.context.getString(R.string.sleep_here)
+        bed.animate().cancel()
+        if (bed.visibility != View.VISIBLE) bed.alpha = 0f
+        bed.visibility = View.VISIBLE
+        bed.animate().alpha(1f).setDuration(150).withEndAction(null)
+        big(false)
+    }
+
+    private fun big(on: Boolean) { moon.animate().scaleX(if (on) 1.25f else 1f).scaleY(if (on) 1.25f else 1f).setDuration(150) }
+
+    /** The finger let go: to sleep over the moon, otherwise to the nearer side. */
+    private fun drop() {
+        if (overMoon()) return sleep()
+        hideMoon.run()
+        val left = middle(go).x < screen().x / 2
+        if (left != onLeft) {
+            place.x = screen().x - root.width - place.x // the same spot, seen from the other side
+            side(left)
+        }
+        // dropped on the keyboard it goes back above it
+        lift = (place.y - keyboardHeight).coerceAtLeast(0)
+        prefs(this).edit().putInt("bubble_lift", lift).putBoolean("bubble_left", left).apply()
+        glide(0, restingY()) { fade(out = true) }
+    }
+
+    private fun sleep() {
+        val (b, m) = middle(go) to middle(moon)
+        go.isEnabled = false // nothing catches it any more
+        buzz(root)
+        glide(place.x + (m.x - b.x) * if (onLeft) 1 else -1, place.y + b.y - m.y, { go.scaleX = 1 - it; go.scaleY = 1 - it }) {
+            asleepUntil = SystemClock.elapsedRealtime() + SLEEP_MS
+            bed.postDelayed(::update, SLEEP_MS)
+            big(false)
+            bedText.text = root.context.getString(R.string.sleeping)
+            bed.postDelayed(hideMoon, 2 * MESSAGE_MS) // two lines to read
+        }
+    }
+
+    /** Tap: start, and tap again to finish. Hold: speak until released. Drag: to either side, up or down, or to sleep. */
     private inner class Touch : View.OnTouchListener {
+        private var downX = 0f
         private var downY = 0f
-        private var downLift = 0
+        private var from = Point()
         private var dragging = false
+        private var over = false
         private val hold = Runnable {
             holding = true
             start()
@@ -212,18 +343,36 @@ class Bubble : AccessibilityService(), Dictation.Ui {
         override fun onTouch(v: View, e: MotionEvent): Boolean {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    gliding?.cancel()
+                    fade(out = false)
+                    downX = e.rawX
                     downY = e.rawY
-                    downLift = lift
+                    from = Point(place.x, place.y)
                     dragging = false
-                    if (!dictation.busy) v.postDelayed(hold, HOLD_MS)
+                    if (!dictation.busy && !moving) v.postDelayed(hold, HOLD_MS)
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val moved = (downY - e.rawY).toInt()
-                    if (!dictation.busy && (dragging || abs(moved) > ViewConfiguration.get(v.context).scaledTouchSlop)) {
+                    val (dx, dy) = e.rawX - downX to e.rawY - downY
+                    if (!dictation.busy && (dragging || hypot(dx, dy) > ViewConfiguration.get(v.context).scaledTouchSlop)) {
                         v.removeCallbacks(hold)
-                        dragging = true
-                        lift = (downLift + moved).coerceIn(0, resources.displayMetrics.heightPixels - keyboardHeight - 2 * v.height)
-                        update()
+                        if (!dragging) {
+                            dragging = true
+                            moving = true
+                            over = false
+                            root.removeCallbacks(hideLabel)
+                            label.visibility = View.GONE
+                            showMoon()
+                        }
+                        val room = screen()
+                        move(
+                            (from.x + if (onLeft) dx else -dx).toInt().coerceIn(0, room.x - v.width),
+                            (from.y - dy).toInt().coerceIn(0, room.y - 2 * v.height),
+                        )
+                        if (over != overMoon()) {
+                            over = !over
+                            big(over)
+                            if (over) buzz(v)
+                        }
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -231,12 +380,20 @@ class Bubble : AccessibilityService(), Dictation.Ui {
                     if (holding) {
                         holding = false
                         dictation.stop()
-                    } else if (dragging) prefs(v.context).edit().putInt("bubble_lift", lift).apply()
-                    else if (e.actionMasked == MotionEvent.ACTION_UP) v.performClick()
+                    } else if (moving) drop()
+                    else {
+                        if (!dictation.busy) fade(out = true)
+                        if (e.actionMasked == MotionEvent.ACTION_UP) v.performClick()
+                    }
                 }
             }
             return true
         }
+    }
+
+    companion object {
+        /** In [SystemClock.elapsedRealtime]. Opening the app ends the sleep. */
+        var asleepUntil = 0L
     }
 }
 
