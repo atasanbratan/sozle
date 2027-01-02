@@ -29,7 +29,12 @@ jobs:
         run: cargo test --manifest-path android/engine/Cargo.toml
       - if: runner.os == 'Windows'
         shell: bash
-        run: cargo build --release -p sozle && mkdir out && cp target/release/sozle.exe out/sozle.exe
+        run: |
+          cargo build --release -p sozle && mkdir out && cp target/release/sozle.exe out/sozle.exe
+          ls "/c/Program Files (x86)/NSIS/makensis.exe" || choco install nsis -y --no-progress
+          sh package/windows.sh out/sozle-setup.exe
+      - if: runner.os == 'Windows'
+        run: package/check-windows.ps1 out/sozle-setup.exe
       - if: runner.os == 'Linux'
         run: |
           # zig links against an old glibc, so that the program also runs on older systems

@@ -4,6 +4,8 @@
   its code; only the parts sözle needs are copied. <https://github.com/dkaraush/tinyasr>
 - **Silero VAD**, which finds the speech in a recording: MIT License, Copyright (c) 2020-present Silero Team.
   <https://github.com/snakers4/silero-vad>
+- **NSIS** in the setup file for Windows: zlib/libpng license, its LZMA part Common Public License 1.0.
+  <https://nsis.sourceforge.io>
 - **Kotlin** in the phone app: Apache License 2.0, JetBrains.
 - The Rust libraries below. Each licence text is in the library's repository.
 

@@ -7,7 +7,7 @@ Speak instead of typing, in any app. *sözle* is Turkmen for "speak"; its ö is 
 Hold the shortcut (F9; Option+Space on a Mac), speak, let go: the text is typed where your cursor is. Or tap the shortcut
 to start and tap again to stop. Esc cancels. Everything is recognized on your own device by
 [TinyASR](https://github.com/dkaraush/tinyasr), in 70+ languages. The internet is used only to download the languages you
-choose.
+choose, and by the computer app to ask GitHub once a day for a new version, which Settings can turn off.
 
 - The words appear beside your cursor while you speak (on computers).
 - History with search, and the last recordings, so a dictation can be written again if something went wrong.
@@ -21,7 +21,7 @@ choose.
 
 | | |
 |---|---|
-| Windows 10+ | `sozle.exe` is the whole program, run it from anywhere |
+| Windows 10+ | `sozle-setup.exe` installs it for you alone, without an administrator (`sozle-setup-arm64.exe` for ARM). Or take `sozle.exe`, the whole program, and run it from anywhere. Both update themselves when you press Update. Windows may warn that it does not know the program, which is not signed: More info, Run anyway |
 | macOS 11+ | unpack `sozle-macos.zip` and open it. The first time macOS blocks it: System Settings, Privacy & Security, Open Anyway. Then allow the microphone and Accessibility (for typing) |
 | Linux | `.deb` for Debian 12+ and Ubuntu 20.04+, `.rpm` for Fedora and openSUSE, `.pkg.tar.zst` for Arch; anywhere else unpack the `.tar.gz` and run `./install-linux.sh`. X11: everything works. Wayland gives shortcuts only to the desktop itself: in its keyboard settings, add one that runs `sozle toggle`; for typing install `wtype`, or paste the copied text. On GNOME the tray icon needs the AppIndicator extension |
 | Android 10+ | one APK: `arm64-v8a` for nearly all phones, `armeabi-v7a` for old 32-bit ones, `x86_64` for emulators |
@@ -39,7 +39,7 @@ hold it while you speak, drag it up or down), a **voice keyboard**, and the **ap
 | `package/` | what the finished downloads need |
 | `vendor/tinyasr` | TinyASR, commit `caecfc07` (the version on crates.io is too old for the current models) |
 
-Desktop: `cargo build --release -p sozle` (Linux needs `libasound2-dev`; a Mac runs `package/macos.sh`).
+Desktop: `cargo build --release -p sozle` (Linux needs `libasound2-dev`; a Mac runs `package/macos.sh`; `package/windows.sh` makes the setup file with NSIS).
 
 Android: `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`, then in `android/` with
 `JAVA_HOME` set to Android Studio's `jbr` folder: `./gradlew assembleRelease`.
